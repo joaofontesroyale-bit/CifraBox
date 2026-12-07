@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CifraBox</title>
+<meta name="claude:search" content="CifraBox é um app para guardar cifras de músicas, separar em abas que você cria e exclui (Culto, Juventude, Ministério Infantil), trocar o tom com um toque e imprimir ou gerar PDF. Visual branco com detalhes azuis, pensado para celular. Parecido com um caderno de cifras ou songbook com transpositor.">
+<meta name="description" content="Escolha o tom, imprima e toque.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: amigável e limpo, como um caderno de músicas da igreja
+   IDEA: uma folha de cifra impressa, branca, com acordes em azul
+   PICTURE: a própria cifra, grande, com os acordes destacados
+   COLOUR and TYPE: branco, azul #1d4ed8, azul claro #eff6ff; Figtree + monoespaçada nas cifras
+   LAYOUT: uma coluna central, celular primeiro, até 760px */
+:root{color-scheme:light;--bg:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--blue:#1d4ed8;--blue2:#2563eb;--sky:#eff6ff;--red:#dc2626;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.hide{display:none!important}
+/* ===== TEMA ESCURO: cinza bem escuro e azul ===== */
+html[data-tema=escuro]{color-scheme:dark;--bg:#1c1c1f;--ink:#e5e7eb;--mute:#94a3b8;--line:#3a3a41;--blue:#3b82f6;--blue2:#60a5fa;--sky:#1a2540}
+html[data-tema=escuro] :is(.btn,.card,.del,.chip,input,select,textarea,.toolbar,.selBar,.keys button){background-color:#26262b}
+html[data-tema=escuro] #modal .box{background:#26262b}
+html[data-tema=escuro] .btn.ghost{background-color:transparent}
+html[data-tema=escuro] .toolbar{background-color:transparent}
+html[data-tema=escuro] .bol{box-shadow:0 0 0 1px #64748b}
+html[data-tema=escuro] header{background:rgba(28,28,31,.94)}
+html[data-tema=escuro] :is(.seg,.tabs){background:#2f2f35}
+html[data-tema=escuro] :is(.seg button.on,.tabs button.on){background:#1c1c1f;color:#60a5fa}
+html[data-tema=escuro] .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+html[data-tema=escuro] .btn:hover,html[data-tema=escuro] .card:hover{background-color:#1a2540;border-color:#1e3a8a}
+html[data-tema=escuro] .keys button.on,html[data-tema=escuro] .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+html[data-tema=escuro] .dicas .chip,html[data-tema=escuro] .card.sel,html[data-tema=escuro] .selOpts{background:#1a2540;border-color:#1e3a8a}
+html[data-tema=escuro] .tag{background:#3a3a41;color:#cbd5e1}
+html[data-tema=escuro] .key,html[data-tema=escuro] .auth .hero{background:#1a2540}
+html[data-tema=escuro] .msg.err{background:#2a0b0b;color:#fca5a5}
+html[data-tema=escuro] #demo{border-color:#1e3a8a}
+html[data-tema=escuro] .state{border-color:#334155}
+html[data-tema=escuro] .sheet .ch{color:#60a5fa}
+html[data-tema=escuro][data-cor=preto] .sheet .ch{color:#f8fafc}
+html[data-tema=escuro] #toast{background:#3a3a41}
+.tema{padding:0 10px;font-size:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#demo{background:var(--sky);color:var(--blue);font-size:13px;text-align:center;padding:6px 12px;border-bottom:1px solid #dbeafe}
+header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.hwrap{max-width:760px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:var(--blue);margin-right:auto;cursor:pointer;background:none;border:0;padding:0}
+.logo svg{flex:none}
+.who{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{border-color:#bfdbfe;background:var(--sky)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.pri:hover{background:var(--blue2)}
+.btn.ghost{border-color:transparent;background:none}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+main{max-width:760px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 20px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+input:focus,select:focus,textarea:focus{border-color:var(--blue2);outline:3px solid #dbeafe}
+textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px;resize:vertical;white-space:pre;overflow-x:auto}
+.msg{margin-top:12px;padding:10px 12px;border-radius:12px;font-size:14px}
+.msg.err{background:#fef2f2;color:#991b1b}
+.msg.ok{background:var(--sky);color:var(--blue)}
+</style>
+
+<div id="demo" class="hide">Modo demonstração: os dados não são salvos</div>
+<header>
+  <div class="hwrap">
+    <button class="logo" id="goHome" aria-label="Início">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1d4ed8"/><path d="M12 22.5a3 3 0 1 1-2-2.83V9.5l11-2.5v12.5a3 3 0 1 1-2-2.83V11.2l-7 1.6v9.7z" fill="#fff"/></svg>
+      CifraBox
+    </button>
+    <span class="who" id="who"></span>
+    <button class="btn ghost tema" id="btnTema" aria-label="Mudar para tema escuro" title="Tema escuro">🌙</button>
+    <button class="btn ghost hide" id="btnSair">Sair</button>
+  </div>
+</header>
+
+<main>
+
+<!-- ===== LOGIN ===== -->
+<style>
+.auth{max-width:420px;margin:32px auto 0}
+.logoG{margin-bottom:18px}
+.auth h1{font-size:clamp(28px,7vw,36px)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#f1f5f9;border-radius:12px;padding:4px;margin-bottom:6px}
+.tabs button{min-height:40px;border:0;border-radius:9px;background:none;font-weight:600;cursor:pointer;color:var(--mute)}
+.tabs button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+.auth form .btn{width:100%;margin-top:18px}
+</style>
+<section id="vAuth" class="auth hide">
+  <div class="logoG" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#1d4ed8"/><path d="M12 22.5a3 3 0 1 1-2-2.83V9.5l11-2.5v12.5a3 3 0 1 1-2-2.83V11.2l-7 1.6v9.7z" fill="#fff"/></svg></div>
+  <h1>Escolha o tom, imprima e toque.</h1>
+  <p class="sub">Todas as suas cifras num lugar só, no tom certo, prontas pra tocar.</p>
+  <div class="tabs" role="tablist">
+    <button type="button" id="tabEntrar" class="on">Entrar</button>
+    <button type="button" id="tabCriar">Criar conta</button>
+  </div>
+  <form id="fAuth" novalidate>
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="email" placeholder="voce@email.com" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" required>
+    <button class="btn pri" id="btnAuth" type="submit">Entrar</button>
+    <div id="authMsg" class="msg hide" role="alert"></div>
+  </form>
+</section>
+
+<!-- ===== LISTA ===== -->
+<style>
+.top{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.top>div{margin-right:auto}
+.search{position:relative;margin-bottom:12px}
+.search input{padding-left:42px}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--mute)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:none}
+.chip{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip.nova{color:var(--blue);border-style:dashed;border-color:#93c5fd}
+.abaInfo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 12px;font-size:14px;color:var(--mute)}
+.abaInfo .btn{min-height:36px;padding:0 12px;font-size:14px}
+.list{display:grid;gap:10px}
+.rodLista{text-align:center;margin:28px 0 0}
+.linkSutil{background:none;border:0;padding:8px;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer;opacity:.7}
+body.selecionando .rodLista{display:none}
+.crow{display:flex;gap:8px;align-items:stretch}
+.del{flex:none;width:48px;border:1px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;font-size:18px;transition:border-color .15s,background .15s}
+.del:hover{border-color:#fecaca;background:#fef2f2}
+.card{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border:1px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;transition:border-color .15s,transform .15s}
+.card:hover{border-color:#93c5fd;transform:translateY(-1px)}
+.key{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--sky);color:var(--blue);font-weight:800;font-size:18px;font-family:var(--mono)}
+.card .t{font-weight:700;font-size:17px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .a{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .info{flex:1}
+.tag{flex:none;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#f1f5f9;color:#334155}
+.state{text-align:center;padding:40px 16px;border:1px dashed #cbd5e1;border-radius:16px;color:var(--mute)}
+.state b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.state .btn{margin-top:14px}
+.card.marcavel .chk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #cbd5e1;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff}
+.card.sel{border-color:var(--blue);background:var(--sky)}
+.card.sel .chk{background:var(--blue);border-color:var(--blue)}
+.selOpts{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin:-4px 0 4px;padding:10px 12px;border:1px solid #bfdbfe;border-top:0;border-radius:0 0 16px 16px;background:var(--sky)}
+.selOpts label{margin:0;font-size:12px;color:var(--mute)}
+.selOpts select{margin-top:4px;min-height:42px;font-size:15px}
+.selBar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(15,23,42,.08);padding:10px max(16px,calc(50vw - 364px)) 14px}
+.sbTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sbTop b{font-size:15px}
+.sbBtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.sbBtns .btn{padding:0 8px;font-size:14px}
+body.selecionando main{padding-bottom:300px}
+.spin{width:28px;height:28px;border:3px solid #dbeafe;border-top-color:var(--blue);border-radius:50%;margin:0 auto 10px;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:480px){.tag{display:none}}
+</style>
+<section id="vLista" class="hide">
+  <div class="top">
+    <div><h1>Minhas cifras</h1><p class="sub" style="margin:0" id="contagem"></p></div>
+    <button class="btn" id="btnSel">☑️ Selecionar</button>
+    <button class="btn pri" id="btnNova">+ Nova música</button>
+  </div>
+  <div class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="busca" type="search" placeholder="Buscar por nome ou artista" aria-label="Buscar">
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="abaInfo hide" id="abaInfo"><span id="abaTxt"></span></div>
+  <div id="lista" class="list"></div>
+  <p class="rodLista"><button class="linkSutil" id="btnGerAbas">Gerenciar abas</button></p>
+  <div id="selBar" class="selBar hide">
+    <div class="sbTop"><b id="selN">Toque nas músicas para selecionar</b><button class="btn ghost" id="selCancelar">Cancelar</button></div>
+    <div class="opcs">
+        <div class="capo">
+          <label>Acordes</label>
+          <div class="seg" role="group" aria-label="Tipo de cifra">
+            <button type="button" data-simp="0" class="on">Normal</button>
+            <button type="button" data-simp="1">Simplificada</button>
+          </div>
+        </div>
+        <div class="capo">
+          <label>Folha</label>
+          <div class="seg" role="group" aria-label="Colunas na folha">
+            <button type="button" data-col="1" class="on">1 coluna</button>
+            <button type="button" data-col="2">2 colunas</button>
+          </div>
+        </div>
+        <div class="capo">
+          <label>Cor</label>
+          <div class="seg" role="group" aria-label="Cor dos acordes">
+            <button type="button" data-cor="azul" class="on"><span class="bol" style="background:#1d4ed8"></span>Azul</button>
+            <button type="button" data-cor="preto"><span class="bol" style="background:#0f172a"></span>Preto</button>
+          </div>
+        </div>
+      </div>
+    <p class="hint" style="margin:6px 0 10px">Todas vão no mesmo arquivo, cada música começando numa página nova. Escolha o tom e o capo de cada uma logo abaixo dela.</p>
+    <div class="sbBtns">
+      <button class="btn" id="selImprimir">🖨️ Imprimir</button>
+      <button class="btn" id="selBaixar">📄 Baixar PDF</button>
+      <button class="btn pri" id="selEnviar">📤 Enviar PDF</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FORMULÁRIO ===== -->
+<style>
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.actions .pri{flex:1}
+</style>
+<section id="vForm" class="hide">
+  <button class="btn ghost" id="formVoltar" style="padding-left:0">← Voltar</button>
+  <h2 id="formTitulo">Nova música</h2>
+  <form id="fMusica" novalidate>
+    <label for="mNome">Nome da música</label>
+    <input id="mNome" maxlength="120" placeholder="Ex.: Grande é o Senhor" required>
+    <label for="mArtista">Artista (opcional)</label>
+    <input id="mArtista" maxlength="120" placeholder="Ex.: Morada">
+    <div class="row2">
+      <div><label for="mTom">Tom original da versão</label><select id="mTom"></select></div>
+      <div><label for="mCat">Aba</label><select id="mCat"></select></div>
+    </div>
+    <input id="mCatNova" class="hide" maxlength="40" placeholder="Nome da nova aba" style="margin-top:10px">
+    <label for="mCapo">Capotraste</label>
+    <select id="mCapo"></select>
+    <p class="hint">Se a cifra que você vai colar usa capo, escolha a casa. Ex.: tom E com capo na 2ª casa = acordes na forma de D.</p>
+    <label for="mCifra">Cifra</label>
+    <textarea id="mCifra" spellcheck="false" placeholder="Cole aqui a cifra, com os acordes em cima da letra:
+
+G          D
+Exemplo de letra aqui"></textarea>
+    <p class="hint">Dica: copie a cifra de um site e cole aqui. Os acordes podem ficar na linha de cima da letra ou entre colchetes, como [G].</p>
+    <label>Versão simplificada</label>
+    <div class="seg" role="group" aria-label="Ter versão simplificada">
+      <button type="button" id="simpNao" class="on">Automática</button>
+      <button type="button" id="simpSim">Escrever a minha</button>
+    </div>
+    <p class="hint" id="simpHint">O app cria a versão simplificada sozinho, trocando os acordes difíceis pelos básicos.</p>
+    <div id="simpBox" class="hide">
+      <textarea id="mSimp" spellcheck="false" placeholder="Escreva ou cole aqui a sua versão simplificada da cifra" style="margin-top:8px"></textarea>
+      <button type="button" class="btn" id="btnGerarSimp" style="margin-top:8px">✨ Preencher a partir da cifra</button>
+    </div>
+    <div class="actions">
+      <button class="btn pri" id="btnSalvar" type="submit">Salvar música</button>
+    </div>
+    <div id="formMsg" class="msg err hide" role="alert"></div>
+  </form>
+</section>
+
+<!-- ===== VISUALIZAR ===== -->
+<style>
+.vhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.toolbar{background:#fff;padding:12px 0;border-bottom:1px solid var(--line);margin:14px 0 16px}
+.toolbar .lbl{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:8px;display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap}
+.toolbar .lbl span:first-child{white-space:nowrap}
+#vTomTxt{color:var(--blue)}
+.keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.keys button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:#fff;font-family:var(--mono);font-weight:700;font-size:14px;cursor:pointer;position:relative}
+.keys button.orig::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#93c5fd}
+.keys button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.capo{display:flex;align-items:center;gap:10px;margin-top:10px}
+.capo label{margin:0;font-size:13px;color:var(--mute);flex:none}
+.capo select{width:auto;min-width:140px;min-height:42px}
+.capoRes{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--sky);border:1px solid #bfdbfe}
+.capoRes>div{flex:1}
+.capoRes small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.capoRes b{font-family:var(--mono);font-size:22px;color:var(--blue)}
+.capoRes>span{color:var(--blue);font-weight:800;font-size:20px}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;background:#f1f5f9;border-radius:12px;padding:4px}
+.seg button{min-height:36px;padding:0 14px;border:0;border-radius:9px;background:none;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
+.bol{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+.opcs{display:flex;flex-wrap:wrap;column-gap:18px}
+.opcs .capo label{min-width:52px}
+.dicas{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.dicas:empty{display:none}
+.dicas .chip{min-height:34px;font-size:13px;color:var(--blue);border-color:#bfdbfe;background:var(--sky)}
+.vbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.vbtns .btn{min-height:42px;padding:0 14px}
+.vbtns .pri{margin-left:auto}
+.sheet{font-family:var(--mono);font-size:var(--fs,15px);line-height:1.5;white-space:pre;overflow-x:auto;margin:0;padding:4px 0 20px}
+.sheet .ch{color:var(--chc,var(--blue));font-weight:700}
+@media(min-width:620px){.keys{grid-template-columns:repeat(12,minmax(0,1fr))}}
+</style>
+<section id="vVer" class="hide">
+  <button class="btn ghost" id="verVoltar" style="padding-left:0">← Minhas cifras</button>
+  <div class="vhead">
+    <div><h1 id="vNome"></h1><p class="sub" style="margin:0" id="vInfo"></p></div>
+  </div>
+  <div class="toolbar">
+    <div class="lbl"><span>Escolha o tom</span><span id="vTomTxt"></span></div>
+    <div class="keys" id="keys"></div>
+    <div class="capo">
+      <label for="capoSel">Capotraste</label>
+      <select id="capoSel"></select>
+    </div>
+    <div class="capoRes hide" id="capoRes">
+      <div><small>Você toca na forma de</small><b id="crForma"></b></div>
+      <span aria-hidden="true">→</span>
+      <div><small>Com o capo na <span id="crCasa"></span>, soa em</small><b id="crTom"></b></div>
+    </div>
+    <div class="dicas" id="capoDicas"></div>
+    <div class="opcs">
+      <div class="capo">
+        <label>Acordes</label>
+        <div class="seg" role="group" aria-label="Tipo de cifra">
+          <button type="button" data-simp="0" class="on">Normal</button>
+          <button type="button" data-simp="1">Simplificada</button>
+        </div>
+      </div>
+      <div class="capo">
+        <label>Folha</label>
+        <div class="seg" role="group" aria-label="Colunas na folha">
+          <button type="button" data-col="1" class="on">1 coluna</button>
+          <button type="button" data-col="2">2 colunas</button>
+        </div>
+      </div>
+      <div class="capo">
+        <label>Cor</label>
+        <div class="seg" role="group" aria-label="Cor dos acordes">
+          <button type="button" data-cor="azul" class="on"><span class="bol" style="background:#1d4ed8"></span>Azul</button>
+          <button type="button" data-cor="preto"><span class="bol" style="background:#0f172a"></span>Preto</button>
+        </div>
+      </div>
+    </div>
+    <div class="vbtns">
+      <button class="btn" id="fsMenos" aria-label="Diminuir letra">A−</button>
+      <button class="btn" id="fsMais" aria-label="Aumentar letra">A+</button>
+      <button class="btn" id="btnEditar">Editar</button>
+      <button class="btn danger" id="btnApagar">🗑️ Excluir</button>
+      <button class="btn" id="btnPDF">📄 Salvar PDF</button>
+      <button class="btn pri" id="btnImprimir">🖨️ Imprimir</button>
+    </div>
+  </div>
+  <pre class="sheet" id="sheet"></pre>
+</section>
+
+</main>
+
+<!-- ===== AVISOS E CONFIRMAÇÃO ===== -->
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);transition:.25s;z-index:20;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#modalAbas{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:16px;z-index:30}
+#modalAbas .box{background:#fff;border-radius:18px;padding:22px;max-width:380px;width:100%;max-height:80vh;overflow:auto}
+html[data-tema=escuro] #modalAbas .box{background:#26262b}
+.gaRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.gaDel{background:none;border:0;padding:6px 4px;font-size:12px;color:var(--mute);text-decoration:underline;cursor:pointer}
+.gaDel:hover{color:var(--red)}
+#modalTxt{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:16px;z-index:30}
+#modalTxt .box{background:#fff;border-radius:18px;padding:22px;max-width:380px;width:100%}
+#modalTxt p{margin:0 0 12px;color:var(--mute)}
+html[data-tema=escuro] #modalTxt .box{background:#26262b}
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:16px;z-index:30}
+#modal .box{background:#fff;border-radius:18px;padding:22px;max-width:380px;width:100%}
+#modal p{margin:0 0 18px;color:var(--mute)}
+#modal .actions{margin-top:0;justify-content:flex-end}
+#printArea{display:none}
+@media print{
+  html,body{background:#fff!important;color:#0f172a!important}
+  @page{margin:14mm}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+  #printArea h1{font-size:18pt;line-height:1.1;margin:0 0 4pt}
+  #printArea .ptom{font-size:9pt;color:#64748b;margin:0 0 14pt}
+  #printArea pre{font-family:var(--mono);font-size:var(--pfs,11pt);line-height:1.4;white-space:pre-wrap;margin:0}
+  #printArea pre .ln{display:block;min-height:1.4em}
+  #printArea pre .g,#printArea pre .estrofe{display:block;break-inside:avoid;page-break-inside:avoid}
+  #printArea .pm+.pm{break-before:page;page-break-before:always}
+  #printArea.duas pre{column-count:2;column-gap:10mm;column-rule:1px solid #e2e8f0}
+  #printArea .ch{font-weight:700;color:var(--chc,#1d4ed8);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea .rod{margin-top:16pt;font-size:8pt;color:#94a3b8}
+}
+</style>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal" class="hide" role="dialog" aria-modal="true" aria-labelledby="mTxt">
+  <div class="box">
+    <h2 id="mTxt" style="font-size:20px">Apagar música?</h2>
+    <p id="mDesc">Essa ação não pode ser desfeita.</p>
+    <div class="actions">
+      <button class="btn" id="mNao">Cancelar</button>
+      <button class="btn pri" id="mSim" style="background:var(--red);border-color:var(--red);flex:none">Apagar</button>
+    </div>
+  </div>
+</div>
+<div id="modalTxt" class="hide" role="dialog" aria-modal="true" aria-labelledby="tTit">
+  <form class="box" id="fTxt" novalidate>
+    <h2 id="tTit" style="font-size:20px">Nova aba</h2>
+    <p id="tDesc"></p>
+    <input id="tInput" maxlength="40">
+    <div class="actions" style="margin-top:16px">
+      <button type="button" class="btn" id="tNao">Cancelar</button>
+      <button type="submit" class="btn pri" id="tSim" style="flex:none">Criar aba</button>
+    </div>
+  </form>
+</div>
+<div id="modalAbas" class="hide" role="dialog" aria-modal="true" aria-labelledby="gaTit">
+  <div class="box">
+    <h2 id="gaTit" style="font-size:20px">Gerenciar abas</h2>
+    <div id="gaLista"></div>
+    <div class="actions" style="margin-top:16px"><button type="button" class="btn" id="gaFechar">Fechar</button></div>
+  </div>
+</div>
+<div id="printArea"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+// =====================================================
+// CONFIGURAÇÃO DO SUPABASE (preencha na Etapa 7)
+// =====================================================
+const SUPABASE_URL = "https://cgyhgjfvaupxoinbigqi.supabase.co";
+const SUPABASE_KEY = "sb_publishable_fxZpGppov0NApWzr4BvfdA_rppb-3p2"; // publishable key ou anon public, nunca a secreta
+// =====================================================
+
+const $ = id => document.getElementById(id);
+let sb = null, demo = false, user = null;
+let simpAuto = false, simples = false, colunas = 1, corPreta = false, selecionando = false, sel = [];
+const escolhas = {}; // tom e capo escolhidos em cada música (nesta sessão)
+let abas = [];
+let musicas = [], filtroCat = "Todas", atual = null, tomAtual = null, editId = null, fs = 15, capo = 0;
+const CATS_PADRAO = ["Culto", "Juventude", "Ministério Infantil"];
+
+// ---------- Notas e transposição ----------
+const SUS = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const BEM = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const IDX = {C:0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,Fb:4,"E#":5,F:5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11,Cb:11,"B#":0};
+const TONS_MAI = ["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
+const TONS_MEN = ["Cm","C#m","Dm","Ebm","Em","Fm","F#m","Gm","G#m","Am","Bbm","Bm"];
+const USA_BEMOL = new Set(["F","Bb","Eb","Ab","Db","Gb","Dm","Gm","Cm","Fm","Bbm","Ebm"]);
+const CHORD = /^([A-G])([#b]?)((?:maj|min|dim|aug|sus|add|m|M|º|°|\+|-|\d|\(|\)|#|b|\/(?=\d))*)(?:\/([A-G])([#b]?))?$/;
+
+const raiz = tom => tom.replace(/m$/, "");
+const ehMenor = tom => /m$/.test(tom);
+const semis = (de, para) => ((IDX[raiz(para)] - IDX[raiz(de)]) % 12 + 12) % 12;
+const nota = (n, s, bemol) => (bemol ? BEM : SUS)[(IDX[n] + s + 120) % 12];
+
+function transpAcorde(tok, s, bemol) {
+  const m = tok.match(CHORD);
+  if (!m) return tok;
+  // Cifra simplificada: só o acorde básico (maior, menor ou diminuto), sem baixo
+  if (simpAuto) {
+    const q = /^(dim|º|°)/.test(m[3]) ? "º" : /^m(?!aj)/.test(m[3]) ? "m" : "";
+    return nota(m[1] + m[2], s, bemol) + q;
+  }
+  let r = nota(m[1] + m[2], s, bemol) + m[3];
+  if (m[4]) r += "/" + nota(m[4] + m[5], s, bemol);
+  return r;
+}
+const limpa = t => t.replace(/^[(\[]+|[)\]]+$/g, "");
+const ehAcorde = t => CHORD.test(limpa(t));
+const EXTRA = /^(\||-+|\/|x\d+|\(?\d+x\)?|\(?x\d+\)?|\.+|:\|?|\|:|[()\[\]{}]+|>+|→)$/i;
+
+// Limpa caracteres invisíveis e espaços "especiais" que vêm ao copiar de sites
+function normaliza(txt) {
+  return (txt || "")
+    .replace(/\r\n?|[\u2028\u2029\u0085]/g, "\n")
+    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "")
+    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ")
+    .replace(/\t/g, "    ")
+    .replace(/\u266F/g, "#").replace(/\u266D/g, "b");
+}
+
+// Uma linha é de acordes se todas as palavras (fora um rótulo tipo "Intro:" ou "[Intro]") forem acordes
+function analisaLinha(l) {
+  let rot = l.match(/^\s*(?:\[[^\]]{2,30}\]|[A-Za-zÀ-ú ]{2,20}:)\s*/);
+  if (rot && /^\s*\[/.test(rot[0])) {
+    const dentro = rot[0].trim().slice(1, -1).trim().split(/\s+/);
+    if (dentro.every(t => ehAcorde(t) || EXTRA.test(t))) rot = null; // "[ G  D ]" são acordes, não um rótulo
+  }
+  const corpo = rot ? l.slice(rot[0].length) : l;
+  const toks = corpo.trim().split(/\s+/).filter(Boolean);
+  if (!toks.length) return null;
+  const ac = toks.filter(ehAcorde).length;
+  if (ac && toks.every(t => ehAcorde(t) || EXTRA.test(t))) return { rot: rot ? rot[0] : "" };
+  return null;
+}
+
+function transpLinhaAcordes(l, s, bemol, rotulo) {
+  const corpo = l.slice(rotulo.length);
+  let out = "";
+  corpo.replace(/\S+/g, (tok, pos) => {
+    const pre = tok.match(/^[(\[]*/)[0];
+    let meio = tok.slice(pre.length), pos2 = "";
+    const conta = (t, c) => t.split(c).length - 1;
+    while (/[)\]]$/.test(meio) && (meio.endsWith("]") || conta(meio, "(") < conta(meio, ")"))) { pos2 = meio.slice(-1) + pos2; meio = meio.slice(0, -1); }
+    const novo = ehAcorde(tok) ? pre + transpAcorde(meio, s, bemol) + pos2 : tok;
+    if (out.length < pos) out += " ".repeat(pos - out.length);
+    else if (out.length && out[out.length - 1] !== " ") out += " ";
+    out += novo;
+  });
+  return rotulo + out;
+}
+
+// Retorna [{texto, acorde:true/false}] para desenhar com textContent
+function transpCifra(txt, s, bemol) {
+  return normaliza(txt).split("\n").flatMap(l => {
+    const a = analisaLinha(l);
+    if (a) return [[{ t: transpLinhaAcordes(l, s, bemol, a.rot), ch: true }]];
+    // Acordes entre colchetes no meio da letra, ex.: "[C]Joaninha e borbo[F]leta".
+    // Vira duas linhas: os acordes em cima, na posição certa, e a letra limpa embaixo.
+    let letra = "", acordes = "", ult = 0, achou = false;
+    l.replace(/\[([^\]\s]+)\]/g, (todo, dentro, pos) => {
+      if (!CHORD.test(dentro)) return todo;
+      achou = true;
+      letra += l.slice(ult, pos);
+      const ac = transpAcorde(dentro, s, bemol);
+      let col = letra.length;
+      if (acordes.length > col) col = acordes.length + 1;   // não deixa um acorde encostar no outro
+      else if (acordes.length && acordes.length === col) col++;
+      acordes += " ".repeat(col - acordes.length) + ac;
+      ult = pos + todo.length;
+    });
+    if (!achou) return [[{ t: l, ch: false }]];
+    letra += l.slice(ult);
+    const linhas = [[{ t: acordes, ch: true }]];
+    if (letra.trim()) linhas.push([{ t: letra, ch: false }]);
+    return linhas;
+  });
+}
+
+// "Tom original do Morada: E" (ou só "Tom original: E" se não tiver artista)
+const textoOriginal = m => "Tom original" + (m.artista ? " do " + m.artista : "") + ": " + m.tom_original;
+
+// Escolhe o texto certo: cifra normal, simplificada feita por você, ou simplificada automática
+const temSimpManual = m => !!(m.cifra_simplificada || "").trim();
+function linhasDe(m, s, bemol) {
+  const manual = simples && temSimpManual(m);
+  simpAuto = simples && !manual;
+  try { return transpCifra(manual ? m.cifra_simplificada : m.cifra, s, bemol); }
+  finally { simpAuto = false; }
+}
+function simplificaTexto(txt, tom) {
+  simpAuto = true;
+  try { return transpCifra(txt, 0, USA_BEMOL.has(tom)).map(l => l.map(p => p.t).join("").replace(/\s+$/, "")).join("\n"); }
+  finally { simpAuto = false; }
+}
+function desenhaCifra(el, linhas) {
+  el.textContent = "";
+  linhas.forEach((linha, i) => {
+    if (i) el.appendChild(document.createTextNode("\n"));
+    linha.forEach(p => {
+      if (p.ch) { const sp = document.createElement("span"); sp.className = "ch"; sp.textContent = p.t; el.appendChild(sp); }
+      else el.appendChild(document.createTextNode(p.t));
+    });
+  });
+}
+
+// ---------- Dados de exemplo (modo demonstração) ----------
+const EXEMPLOS = [
+  { id: "d1", nome: "Luz da Manhã", artista: "Louvor Exemplo", tom_original: "G", categoria: "Culto",
+    cifra: "Intro: G  D  Em  C\n\nG              D\nQuando o sol desperta\nEm             C\nCanto ao Senhor\nG              D\nCada novo dia\nC        D       G\nÉ presente de amor\n\nRefrão:\nC          G\nLuz da manhã\nEm         D\nBrilha em mim\nC          G/B\nTua graça\nAm    D    G\nNão tem fim" },
+  { id: "d2", nome: "Juntos Vamos", artista: "Louvor Exemplo", tom_original: "D", categoria: "Juventude",
+    cifra: "D            A\nJuntos vamos caminhar\nBm           G\nNinguém fica pra trás\nD            A\nCom fé vamos cantar\nG     A     D\nE viver em paz" },
+  { id: "d3", nome: "Bichinhos do Jardim", artista: "Louvor Exemplo", tom_original: "C", categoria: "Ministério Infantil",
+    cifra: "[C]Joaninha e borbo[F]leta\n[G]Voam no jar[C]dim\n[C]Deus fez cada bi[F]chinho\n[G]E cuida de [C]mim" }
+];
+
+// ---------- Banco: Supabase ou memória ----------
+const db = {
+  async listar() {
+    if (demo) return musicas.slice();
+    const { data, error } = await sb.from("musicas").select("*").order("nome");
+    if (error) throw error;
+    return data;
+  },
+  async salvar(m, id) {
+    if (demo) {
+      if (id) { Object.assign(musicas.find(x => x.id === id), m); return musicas.find(x => x.id === id); }
+      const nova = { ...m, id: "d" + Date.now(), created_at: new Date().toISOString() };
+      musicas.push(nova); return nova;
+    }
+    const q = id ? sb.from("musicas").update(m).eq("id", id) : sb.from("musicas").insert(m);
+    const { data, error } = await q.select().single();
+    if (error) throw error;
+    return data;
+  },
+  // ----- abas -----
+  async listarAbas() {
+    if (demo) return abas.slice();
+    const { data, error } = await sb.from("abas").select("*").order("created_at");
+    if (error) throw error;
+    return data;
+  },
+  async criarAba(nome) {
+    if (demo) { const a = { id: "a" + Date.now(), nome }; abas.push(a); return a; }
+    const { data, error } = await sb.from("abas").insert({ nome }).select().single();
+    if (error) throw error;
+    return data;
+  },
+  async apagarAba(aba) {
+    if (demo) { abas = abas.filter(a => a.id !== aba.id); musicas.forEach(m => { if (m.categoria === aba.nome) m.categoria = null; }); return; }
+    const r1 = await sb.from("musicas").update({ categoria: null }).eq("categoria", aba.nome);
+    if (r1.error) throw r1.error;
+    if (aba.id) { const r2 = await sb.from("abas").delete().eq("id", aba.id); if (r2.error) throw r2.error; }
+  },
+  async apagar(id) {
+    if (demo) { musicas = musicas.filter(x => x.id !== id); return; }
+    const { error } = await sb.from("musicas").delete().eq("id", id);
+    if (error) throw error;
+  }
+};
+
+// ---------- Utilidades de tela ----------
+let tt;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 3200); }
+function mostra(v) {
+  ["vAuth", "vLista", "vForm", "vVer"].forEach(x => $(x).classList.toggle("hide", x !== v));
+  window.scrollTo(0, 0);
+}
+function confirmar(titulo, desc, txtSim) {
+  return new Promise(res => {
+    $("mTxt").textContent = titulo; $("mDesc").textContent = desc; $("mSim").textContent = txtSim;
+    $("modal").classList.remove("hide"); $("mSim").focus();
+    const fim = v => { $("modal").classList.add("hide"); $("mSim").onclick = $("mNao").onclick = null; res(v); };
+    $("mSim").onclick = () => fim(true); $("mNao").onclick = () => fim(false);
+  });
+}
+function erroAmigavel(e) {
+  const m = (e && (e.message || e.error_description) || "").toLowerCase();
+  if (m.includes("invalid login")) return "E-mail ou senha incorretos.";
+  if (m.includes("already registered") || m.includes("already been registered")) return "Este e-mail já está cadastrado. Tente entrar.";
+  if (m.includes("at least 6") || m.includes("password should")) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (m.includes("invalid") && m.includes("email")) return "Esse e-mail não parece válido. Confira e tente de novo.";
+  if (m.includes("email not confirmed")) return "Seu e-mail ainda não foi confirmado. Veja sua caixa de entrada.";
+  if (m.includes("rate limit") || m.includes("too many")) return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
+  if (m.includes("fetch") || m.includes("network")) return "Sem conexão. Verifique sua internet.";
+  return "Algo deu errado. Tente de novo em instantes.";
+}
+
+// ---------- Login ----------
+let modoCriar = false;
+function setModo(criar) {
+  modoCriar = criar;
+  $("tabCriar").classList.toggle("on", criar); $("tabEntrar").classList.toggle("on", !criar);
+  $("btnAuth").textContent = criar ? "Criar conta" : "Entrar";
+  $("senha").autocomplete = criar ? "new-password" : "current-password";
+  $("authMsg").classList.add("hide");
+}
+$("tabEntrar").onclick = () => setModo(false);
+$("tabCriar").onclick = () => setModo(true);
+
+function authMsg(t, ok) { const el = $("authMsg"); el.textContent = t; el.className = "msg " + (ok ? "ok" : "err"); }
+
+$("fAuth").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const email = $("email").value.trim(), senha = $("senha").value;
+  if (!/^\S+@\S+\.\S+$/.test(email)) return authMsg("Digite um e-mail válido.");
+  if (senha.length < 6) return authMsg("A senha precisa ter pelo menos 6 caracteres.");
+  const b = $("btnAuth"); b.disabled = true; b.textContent = "Aguarde...";
+  try {
+    if (demo) { entrou({ email }); return; }
+    if (modoCriar) {
+      const { data, error } = await sb.auth.signUp({ email, password: senha });
+      if (error) throw error;
+      if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("already registered");
+      if (!data.session) authMsg("Conta criada! Confirme pelo link que enviamos para o seu e-mail.", true);
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+      if (error) throw error;
+    }
+  } catch (e) { authMsg(erroAmigavel(e)); }
+  finally { b.disabled = false; b.textContent = modoCriar ? "Criar conta" : "Entrar"; }
+});
+
+$("btnSair").onclick = async () => {
+  if (!demo) await sb.auth.signOut(); else saiu();
+};
+
+function entrou(u) {
+  user = u;
+  const temaSalvo = u.user_metadata && u.user_metadata.tema;
+  if (temaSalvo) setTema(temaSalvo === "escuro", false);
+  $("who").textContent = u.email || "";
+  $("btnSair").classList.remove("hide");
+  $("fAuth").reset();
+  mostra("vLista");
+  carregar();
+}
+function saiu() {
+  user = null; $("who").textContent = ""; $("btnSair").classList.add("hide");
+  if (!demo) musicas = [];
+  setModo(false); mostra("vAuth");
+}
+
+// ---------- Lista ----------
+function categorias() {
+  const s = new Set(abas.map(a => a.nome));
+  musicas.forEach(m => m.categoria && s.add(m.categoria));
+  return [...s];
+}
+async function garanteAba(nome) {
+  if (!nome || abas.some(a => a.nome.toLowerCase() === nome.toLowerCase())) return;
+  try { abas.push(await db.criarAba(nome)); } catch (e) {}
+}
+function pedirTexto(o = {}) {
+  return new Promise(res => {
+    $("tTit").textContent = o.titulo || "Nova aba";
+    $("tDesc").textContent = o.desc || "Dê um nome para a aba, por exemplo: Santa Ceia, Ensaio, Natal.";
+    $("tInput").placeholder = o.placeholder || "Nome da aba";
+    $("tSim").textContent = o.botao || "Criar aba";
+    $("tSim").style.background = $("tSim").style.borderColor = o.perigo ? "var(--red)" : "";
+    $("tInput").value = ""; $("modalTxt").classList.remove("hide"); setTimeout(() => $("tInput").focus(), 30);
+    const fim = v => { $("modalTxt").classList.add("hide"); $("fTxt").onsubmit = $("tNao").onclick = null; res(v); };
+    $("fTxt").onsubmit = ev => { ev.preventDefault(); fim($("tInput").value.trim()); };
+    $("tNao").onclick = () => fim(null);
+  });
+}
+async function novaAba() {
+  const nome = await pedirTexto();
+  if (!nome) return;
+  if (categorias().some(c => c.toLowerCase() === nome.toLowerCase())) { toast("Já existe uma aba com esse nome."); return; }
+  try { abas.push(await db.criarAba(nome)); filtroCat = nome; render(); toast("Aba \"" + nome + "\" criada! 📁"); }
+  catch (e) { toast(erroAmigavel(e)); }
+}
+async function excluirAba(nome) {
+  const qtd = musicas.filter(m => m.categoria === nome).length;
+  const desc = qtd === 1 ? "A música dessa aba NÃO será apagada: ela vai para \"Sem aba\"." : qtd ? "As " + qtd + " músicas dessa aba NÃO serão apagadas: elas vão para \"Sem aba\"." : "A aba está vazia.";
+  // para não excluir sem querer: precisa digitar o nome da aba
+  const digitado = await pedirTexto({ titulo: "Excluir a aba \"" + nome + "\"?", desc: desc + " Para confirmar, digite o nome da aba: " + nome, placeholder: "Digite o nome da aba", botao: "Excluir aba", perigo: true });
+  if (digitado === null) return;
+  if (digitado.toLowerCase() !== nome.toLowerCase()) { toast("O nome não confere. A aba não foi excluída."); return; }
+  try {
+    await db.apagarAba(abas.find(a => a.nome === nome) || { nome });
+    abas = abas.filter(a => a.nome !== nome);
+    musicas.forEach(m => { if (m.categoria === nome) m.categoria = null; });
+    filtroCat = "Todas"; render(); toast("Aba excluída.");
+  } catch (e) { toast(erroAmigavel(e)); }
+}
+// "Gerenciar abas": link discreto no fim da lista
+function abreGerAbas() {
+  const box = $("gaLista"); box.textContent = "";
+  const cats = categorias();
+  if (!cats.length) { const p = document.createElement("p"); p.textContent = "Você ainda não tem abas."; box.appendChild(p); }
+  cats.forEach(nome => {
+    const row = document.createElement("div"); row.className = "gaRow";
+    const n = document.createElement("span"); const q = musicas.filter(m => m.categoria === nome).length;
+    n.textContent = nome + " (" + q + ")";
+    const del = document.createElement("button"); del.className = "gaDel"; del.textContent = "excluir";
+    del.onclick = () => { $("modalAbas").classList.add("hide"); excluirAba(nome); };
+    row.append(n, del); box.appendChild(row);
+  });
+  $("modalAbas").classList.remove("hide");
+}
+$("btnGerAbas").onclick = abreGerAbas;
+$("gaFechar").onclick = () => $("modalAbas").classList.add("hide");
+function estado(tipo, titulo, txt, botao, acao) {
+  const el = $("lista"); el.textContent = "";
+  const d = document.createElement("div"); d.className = "state";
+  if (tipo === "load") { const sp = document.createElement("div"); sp.className = "spin"; d.appendChild(sp); }
+  const b = document.createElement("b"); b.textContent = titulo; d.appendChild(b);
+  if (txt) d.appendChild(document.createTextNode(txt));
+  if (botao) { const bt = document.createElement("button"); bt.className = "btn pri"; bt.textContent = botao; bt.onclick = acao; d.appendChild(document.createElement("br")); d.appendChild(bt); }
+  el.appendChild(d);
+}
+async function carregar() {
+  estado("load", "Carregando suas cifras...");
+  try {
+    [musicas, abas] = await Promise.all([db.listar(), db.listarAbas().catch(() => [])]);
+    if (!abas.length && !musicas.length && !demo) {
+      for (const n of CATS_PADRAO) { try { abas.push(await db.criarAba(n)); } catch (e) {} }
+    }
+    render();
+  }
+  catch (e) { estado("err", "Não deu para carregar.", erroAmigavel(e), "Tentar de novo", carregar); }
+}
+function render() {
+  // chips
+  const ch = $("chips"); ch.textContent = "";
+  const cats = categorias();
+  if (filtroCat !== "Todas" && filtroCat !== "Sem aba" && !cats.includes(filtroCat)) filtroCat = "Todas";
+  const extras = musicas.some(m => !m.categoria) && cats.length ? ["Sem aba"] : [];
+  ["Todas", ...cats, ...extras].forEach(c => {
+    const b = document.createElement("button"); b.className = "chip" + (c === filtroCat ? " on" : ""); b.textContent = c;
+    b.onclick = () => { filtroCat = c; render(); }; ch.appendChild(b);
+  });
+  const nv = document.createElement("button"); nv.className = "chip nova"; nv.textContent = "+ Nova aba"; nv.onclick = novaAba; ch.appendChild(nv);
+  const temAba = filtroCat !== "Todas" && filtroCat !== "Sem aba";
+  $("abaInfo").classList.toggle("hide", !temAba || selecionando);
+  if (temAba) { const n = musicas.filter(m => m.categoria === filtroCat).length; $("abaTxt").textContent = filtroCat + " · " + (n === 1 ? "1 música" : n + " músicas"); }
+  const q = $("busca").value.trim().toLowerCase();
+  const lista = musicas
+    .filter(m => filtroCat === "Todas" || (filtroCat === "Sem aba" ? !m.categoria : m.categoria === filtroCat))
+    .filter(m => !q || (m.nome + " " + (m.artista || "")).toLowerCase().includes(q))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  $("contagem").textContent = musicas.length === 1 ? "1 música salva" : musicas.length + " músicas salvas";
+  if (!musicas.length) return estado("empty", "Nenhuma música ainda", "Cole sua primeira cifra e ela fica guardada aqui.", "+ Nova música", () => abrirForm());
+  if (!lista.length) return estado("empty", "Nada encontrado", q ? "Tente buscar com outras palavras." : "Ainda não tem música nessa aba.");
+  atualizaSel();
+  const el = $("lista"); el.textContent = "";
+  lista.forEach(m => {
+    const c = document.createElement("button"); c.className = "card" + (selecionando ? " marcavel" : "") + (sel.includes(m.id) ? " sel" : "");
+    if (selecionando) { const ck = document.createElement("span"); ck.className = "chk"; ck.textContent = sel.includes(m.id) ? "✓" : ""; c.appendChild(ck); }
+    const k = document.createElement("span"); k.className = "key"; k.textContent = m.tom_original;
+    const info = document.createElement("span"); info.className = "info";
+    const t = document.createElement("div"); t.className = "t"; t.textContent = m.nome;
+    const a = document.createElement("div"); a.className = "a"; a.textContent = m.artista || "Sem artista";
+    info.append(t, a);
+    c.append(k, info);
+    if (m.categoria) { const g = document.createElement("span"); g.className = "tag"; g.textContent = m.categoria; c.appendChild(g); }
+    c.onclick = () => {
+      if (!selecionando) return abrirVer(m.id);
+      sel = sel.includes(m.id) ? sel.filter(x => x !== m.id) : sel.concat(m.id);
+      render();
+    };
+    const linha = document.createElement("div"); linha.className = "crow";
+    const del = document.createElement("button"); del.className = "del"; del.setAttribute("aria-label", "Excluir " + m.nome); del.title = "Excluir cifra"; del.textContent = "🗑️";
+    del.onclick = () => excluir(m);
+    linha.append(c); if (!selecionando) linha.append(del);
+    el.appendChild(linha);
+    if (selecionando && sel.includes(m.id)) el.appendChild(opcoesSel(m));
+  });
+}
+$("busca").addEventListener("input", render);
+$("btnNova").onclick = () => abrirForm();
+$("goHome").onclick = () => { if (user) { mostra("vLista"); render(); } };
+
+// ---------- Formulário ----------
+function preencheTons(sel, valor) {
+  sel.textContent = "";
+  [["Maiores", TONS_MAI], ["Menores", TONS_MEN]].forEach(([n, arr]) => {
+    const g = document.createElement("optgroup"); g.label = n;
+    arr.forEach(t => { const o = document.createElement("option"); o.value = o.textContent = t; g.appendChild(o); });
+    sel.appendChild(g);
+  });
+  sel.value = valor || "G";
+}
+function preencheCats(valor) {
+  const s = $("mCat"); s.textContent = "";
+  const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Sem aba"; s.appendChild(o0);
+  categorias().forEach(c => { const o = document.createElement("option"); o.value = o.textContent = c; s.appendChild(o); });
+  const on = document.createElement("option"); on.value = "__nova"; on.textContent = "+ Nova aba"; s.appendChild(on);
+  s.value = valor || (filtroCat !== "Todas" && filtroCat !== "Sem aba" ? filtroCat : "");
+  $("mCatNova").classList.add("hide"); $("mCatNova").value = "";
+}
+$("mCat").onchange = () => { const n = $("mCat").value === "__nova"; $("mCatNova").classList.toggle("hide", !n); if (n) $("mCatNova").focus(); };
+
+function preencheCapo(valor) {
+  const sel = $("mCapo"), tom = $("mTom").value, v = valor !== undefined ? valor : +sel.value || 0;
+  sel.textContent = "";
+  for (let i = 0; i < 12; i++) {
+    const o = document.createElement("option"); o.value = i;
+    o.textContent = i ? i + "ª casa (cifra na forma de " + formaPara({ tom_original: tom }, tom, i) + ")" : "Sem capo";
+    sel.appendChild(o);
+  }
+  sel.value = v;
+}
+$("mTom").addEventListener("change", () => preencheCapo());
+let simpManual = false;
+function setSimpManual(v) {
+  simpManual = v;
+  $("simpNao").classList.toggle("on", !v); $("simpSim").classList.toggle("on", v);
+  $("simpBox").classList.toggle("hide", !v);
+  $("simpHint").textContent = v ? "Escreva do seu jeito, no mesmo tom original. Ela troca de tom junto com a cifra normal." : "O app cria a versão simplificada sozinho, trocando os acordes difíceis pelos básicos.";
+}
+$("simpNao").onclick = () => setSimpManual(false);
+$("simpSim").onclick = () => { setSimpManual(true); if (!$("mSimp").value.trim() && $("mCifra").value.trim()) $("mSimp").value = simplificaTexto($("mCifra").value, formaPara({ tom_original: $("mTom").value }, $("mTom").value, +$("mCapo").value || 0)); };
+$("btnGerarSimp").onclick = () => {
+  if (!$("mCifra").value.trim()) { toast("Cole a cifra normal primeiro."); return; }
+  $("mSimp").value = simplificaTexto($("mCifra").value, formaPara({ tom_original: $("mTom").value }, $("mTom").value, +$("mCapo").value || 0)); toast("Pronto! Agora é só ajustar do seu jeito. ✍️");
+};
+function abrirForm(m) {
+  editId = m ? m.id : null;
+  $("formTitulo").textContent = m ? "Editar música" : "Nova música";
+  $("mNome").value = m ? m.nome : ""; $("mArtista").value = m ? m.artista || "" : "";
+  preencheTons($("mTom"), m ? m.tom_original : "G");
+  preencheCapo(m ? +m.capo || 0 : 0);
+  preencheCats(m ? m.categoria : null);
+  $("mCifra").value = m ? m.cifra : "";
+  $("mSimp").value = m && m.cifra_simplificada ? m.cifra_simplificada : "";
+  setSimpManual(!!(m && temSimpManual(m)));
+  $("formMsg").classList.add("hide");
+  mostra("vForm"); $("mNome").focus();
+}
+$("formVoltar").onclick = () => { if (editId) abrirVer(editId); else mostra("vLista"); };
+
+$("fMusica").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const fm = $("formMsg");
+  const nome = $("mNome").value.trim(), cifra = normaliza($("mCifra").value).replace(/\s+$/, "");
+  let cat = $("mCat").value;
+  if (cat === "__nova") cat = $("mCatNova").value.trim();
+  if (!nome) { fm.textContent = "Dê um nome para a música."; fm.classList.remove("hide"); return; }
+  if (!cifra) { fm.textContent = "Cole a cifra da música."; fm.classList.remove("hide"); return; }
+  const simpTxt = simpManual ? normaliza($("mSimp").value).replace(/\s+$/, "") : "";
+  if (simpManual && !simpTxt) { fm.textContent = "Escreva a versão simplificada ou escolha \"Automática\"."; fm.classList.remove("hide"); return; }
+  const dados = { nome, artista: $("mArtista").value.trim() || null, tom_original: $("mTom").value, capo: +$("mCapo").value || 0, categoria: cat || null, cifra, cifra_simplificada: simpTxt || null };
+  const b = $("btnSalvar"); b.disabled = true; b.textContent = "Salvando...";
+  try {
+    if (dados.categoria) await garanteAba(dados.categoria);
+    const salvo = await db.salvar(dados, editId);
+    if (!demo) { const i = musicas.findIndex(x => x.id === salvo.id); if (i >= 0) musicas[i] = salvo; else musicas.push(salvo); }
+    toast(editId ? "Música atualizada! ✅" : "Música salva! 🎸");
+    abrirVer(salvo.id);
+  } catch (e) { fm.textContent = erroAmigavel(e); fm.classList.remove("hide"); }
+  finally { b.disabled = false; b.textContent = "Salvar música"; }
+});
+
+// ---------- Visualizar e transpor ----------
+function abrirVer(id) {
+  atual = musicas.find(m => m.id === id);
+  if (!atual) { mostra("vLista"); render(); return; }
+  const e = escolhaDe(atual); tomAtual = e.tom; capo = e.capo;
+  $("vNome").textContent = atual.nome;
+  $("vInfo").textContent = [atual.artista, atual.categoria].filter(Boolean).join(" · ") || "Sem artista";
+  mostra("vVer"); desenhaVer();
+}
+function desenhaVer() {
+  const tons = ehMenor(atual.tom_original) ? TONS_MEN : TONS_MAI;
+  const k = $("keys"); k.textContent = "";
+  tons.forEach(t => {
+    const b = document.createElement("button");
+    b.textContent = t;
+    b.className = (t === tomAtual ? "on " : "") + (t === atual.tom_original ? "orig" : "");
+    b.title = t === atual.tom_original ? "Tom original" : "Mudar para " + t;
+    b.onclick = () => { tomAtual = t; desenhaVer(); };
+    k.appendChild(b);
+  });
+  // capotraste
+  escolhas[atual.id] = { tom: tomAtual, capo };
+  const cs = $("capoSel"); cs.textContent = "";
+  for (let i = 0; i < 12; i++) { const o = document.createElement("option"); o.value = i; o.textContent = i ? i + "ª casa (forma de " + formaCom(i) + ")" : "Sem capo"; cs.appendChild(o); }
+  cs.value = capo;
+  const c = calc();
+  $("capoRes").classList.toggle("hide", !capo);
+  $("crForma").textContent = c.forma; $("crCasa").textContent = capo + "ª casa"; $("crTom").textContent = tomAtual;
+  const base = tomAtual === atual.tom_original ? textoOriginal(atual) : textoOriginal(atual) + " → agora " + tomAtual;
+  $("vTomTxt").textContent = capo ? "Tom " + tomAtual + " · capo na " + capo + "ª casa · forma de " + c.forma : base;
+  // sugestões de formas fáceis
+  const d = $("capoDicas"); d.textContent = "";
+  if (capo) { const b = document.createElement("button"); b.className = "chip"; b.textContent = "Tirar capo"; b.onclick = () => { capo = 0; desenhaVer(); }; d.appendChild(b); }
+  for (let i = 1; i <= 7; i++) {
+    const f = formaCom(i);
+    if (i !== capo && FACEIS.has(f)) { const b = document.createElement("button"); b.className = "chip"; b.textContent = "Forma de " + f + " · capo " + i; b.onclick = () => { capo = i; desenhaVer(); }; d.appendChild(b); }
+  }
+  $("sheet").style.setProperty("--fs", fs + "px");
+  desenhaCifra($("sheet"), linhasDe(atual, c.s, c.bemol));
+  if (simples) $("vTomTxt").textContent += temSimpManual(atual) ? " · simplificada (sua versão)" : " · simplificada automática";
+}
+const FACEIS = new Set(["C", "D", "E", "G", "A", "Am", "Em", "Dm"]);
+// Forma (desenho dos acordes) que você toca com o capo na casa "n" para soar no tom atual
+function formaPara(m, tom, n) {
+  const tons = ehMenor(m.tom_original) ? TONS_MEN : TONS_MAI;
+  return tons[(IDX[raiz(tom)] - n + 120) % 12];
+}
+// Se a cifra foi salva com capo, os acordes estão escritos na forma (ex.: tom E, capo 2 = forma de D)
+const escrito = m => formaPara(m, m.tom_original, +m.capo || 0);
+function calcPara(m, tom, cp) {
+  const forma = formaPara(m, tom, cp);
+  return { forma, s: semis(escrito(m), forma), bemol: USA_BEMOL.has(forma) };
+}
+const formaCom = n => formaPara(atual, tomAtual, n);
+const calc = () => calcPara(atual, tomAtual, capo);
+const escolhaDe = m => escolhas[m.id] || { tom: m.tom_original, capo: +m.capo || 0 };
+$("capoSel").onchange = () => { capo = +$("capoSel").value; desenhaVer(); };
+$("fsMenos").onclick = () => { fs = Math.max(11, fs - 1); $("sheet").style.setProperty("--fs", fs + "px"); };
+$("fsMais").onclick = () => { fs = Math.min(24, fs + 1); $("sheet").style.setProperty("--fs", fs + "px"); };
+$("verVoltar").onclick = () => { mostra("vLista"); render(); };
+$("btnEditar").onclick = () => abrirForm(atual);
+async function excluir(m) {
+  const ok = await confirmar("Excluir cifra?", "\"" + m.nome + "\" vai sumir da sua lista. Essa ação não pode ser desfeita.", "Excluir");
+  if (!ok) return;
+  try { await db.apagar(m.id); musicas = musicas.filter(x => x.id !== m.id); toast("Cifra excluída. 🗑️"); mostra("vLista"); render(); }
+  catch (e) { toast(erroAmigavel(e)); }
+}
+$("btnApagar").onclick = () => excluir(atual);
+// Opções da folha (valem para a tela, a impressão e o PDF)
+function marca(attr, val) { document.querySelectorAll("[data-" + attr + "]").forEach(b => b.classList.toggle("on", b.dataset[attr] === String(val))); }
+function setColunas(n) { colunas = n; marca("col", n); }
+function setCor(preto) { corPreta = preto; marca("cor", preto ? "preto" : "azul"); document.documentElement.dataset.cor = preto ? "preto" : "azul"; document.documentElement.style.setProperty("--chc", preto ? "#0f172a" : "#1d4ed8"); }
+function setSimples(v) { simples = v; marca("simp", v ? 1 : 0); if (atual && !$("vVer").classList.contains("hide")) desenhaVer(); }
+document.querySelectorAll("[data-col]").forEach(b => b.onclick = () => setColunas(+b.dataset.col));
+document.querySelectorAll("[data-cor]").forEach(b => b.onclick = () => setCor(b.dataset.cor === "preto"));
+document.querySelectorAll("[data-simp]").forEach(b => b.onclick = () => setSimples(b.dataset.simp === "1"));
+
+// Na impressão, cada linha de acordes fica grudada na letra de baixo (não quebra entre colunas)
+// Na impressão, cada linha de acordes fica grudada na letra de baixo,
+// e cada estrofe (bloco entre linhas em branco) não é cortada no meio entre páginas/colunas
+function desenhaImpressao(el, m, s, bemol) {
+  el.textContent = "";
+  const linhas = linhasDe(m, s, bemol);
+  const fazLinha = partes => {
+    const d = document.createElement("span"); d.className = "ln";
+    partes.forEach(p => {
+      if (p.ch) { const sp = document.createElement("span"); sp.className = "ch"; sp.textContent = p.t; d.appendChild(sp); }
+      else d.appendChild(document.createTextNode(p.t));
+    });
+    if (!d.textContent.trim()) d.textContent = "\u00a0";
+    return d;
+  };
+  const vazia = l => !l.map(p => p.t).join("").trim();
+  const soAcorde = l => l.length === 1 && l[0].ch && !/^\[/.test(l[0].t);
+  let est = document.createElement("span"); est.className = "estrofe"; el.appendChild(est);
+  for (let i = 0; i < linhas.length; i++) {
+    if (vazia(linhas[i])) { est.appendChild(fazLinha(linhas[i])); est = document.createElement("span"); est.className = "estrofe"; el.appendChild(est); continue; }
+    const g = document.createElement("span"); g.className = "g";
+    g.appendChild(fazLinha(linhas[i]));
+    if (soAcorde(linhas[i]) && linhas[i + 1] && !soAcorde(linhas[i + 1]) && !vazia(linhas[i + 1])) { g.appendChild(fazLinha(linhas[i + 1])); i++; }
+    est.appendChild(g);
+  }
+}
+// Monta a área de impressão com uma ou várias músicas (cada uma começa numa página nova)
+function imprimir(itens) {
+  const pa = $("printArea"); pa.textContent = "";
+  pa.classList.toggle("duas", colunas === 2);
+  pa.style.setProperty("--pfs", (colunas === 2 ? Math.max(8, Math.round(fs * 0.6)) : Math.round(fs * 0.75)) + "pt");
+  itens.forEach(({ m, tom, capo: cp }) => {
+    const sec = document.createElement("section"); sec.className = "pm";
+    const h = document.createElement("h1"); h.textContent = m.nome;
+    const t = document.createElement("p"); t.className = "ptom"; t.textContent = [m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  ");
+    const pre = document.createElement("pre");
+    const c = calcPara(m, tom, cp);
+    desenhaImpressao(pre, m, c.s, c.bemol);
+    sec.append(h, t, pre); pa.appendChild(sec);
+  });
+  const r = document.createElement("p"); r.className = "rod"; r.textContent = "Feito com CifraBox"; pa.appendChild(r);
+  if (demo) toast("Se a janela de impressão não abrir aqui, ela funciona no site publicado.");
+  try { window.print(); } catch (e) {}
+}
+
+// Texto do tom para a folha: "Tom: A (com forma de G) · Capo na 2ª casa"
+function textoTomPara(m, tom, cp) {
+  const f = formaPara(m, tom, cp);
+  return (cp ? "Tom: " + tom + " (com forma de " + f + ") · Capo na " + cp + "ª casa" : "Tom: " + tom) + (simples ? " · Simplificada" : "");
+}
+const textoTom = () => textoTomPara(atual, tomAtual, capo);
+
+// Gera um PDF de verdade com uma ou várias músicas (cada uma começa numa página)
+function montaPDF(itens) {
+  const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  const M = 14, W = 210, H = 297, GAP = 8;
+  const pt = colunas === 2 ? 8.5 : 11;
+  const lh = pt * 0.3528 * 1.4, cw = pt * 0.3528 * 0.6;
+  const colW = (W - 2 * M - (colunas - 1) * GAP) / colunas;
+  const maxC = Math.max(20, Math.floor(colW / cw));
+  const quebra = partes => {
+    const chars = []; partes.forEach(p => [...p.t].forEach(ch => chars.push({ ch, a: p.ch })));
+    const out = [];
+    for (let i = 0; i < Math.max(chars.length, 1); i += maxC) out.push(chars.slice(i, i + maxC));
+    return out;
+  };
+  const soAcorde = l => l.length === 1 && l[0].ch && !/^\[/.test(l[0].t);
+  itens.forEach(({ m, tom, capo: cp }, idx) => {
+    if (idx) doc.addPage();
+    const c = calcPara(m, tom, cp);
+    // cabeçalho
+    // nome grande; tom e artista discretos numa linha só
+    doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(15, 23, 42);
+    doc.text(doc.splitTextToSize(m.nome, W - 2 * M)[0], M, M + 5);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
+    doc.text([m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  "), M, M + 10.5);
+    const topo1 = M + 17, topoN = M;
+    let col = 0, y = topo1, topo = topo1;
+    const linhas = linhasDe(m, c.s, c.bemol);
+    const grupos = [];
+    for (let i = 0; i < linhas.length; i++) {
+      let g = quebra(linhas[i]);
+      if (soAcorde(linhas[i]) && linhas[i + 1] && !soAcorde(linhas[i + 1]) && linhas[i + 1].map(p => p.t).join("").trim()) { g = g.concat(quebra(linhas[i + 1])); i++; }
+      grupos.push(g);
+    }
+    // em 2 colunas, se couber numa folha, divide a música ao meio para as colunas ficarem equilibradas
+    let lim = H - M;
+    if (colunas === 2) {
+      const tot = grupos.reduce((t, g) => t + g.length * lh, 0);
+      if (tot <= 2 * (H - M - topo1)) lim = Math.min(H - M, topo1 + tot / 2 + lh);
+    }
+    const linhaDiv = () => { if (colunas === 2) { doc.setDrawColor(226, 232, 240); doc.line(W / 2, topo - 2, W / 2, H - M); } };
+    const proxima = () => {
+      lim = H - M; col++;
+      if (col >= colunas) { doc.addPage(); col = 0; topo = topoN; linhaDiv(); }
+      y = topo;
+    };
+    linhaDiv();
+    doc.setFontSize(pt);
+    // estrofes: blocos separados por linha em branco; se não couber no que sobrou, vai inteira pra próxima coluna/página
+    const vaziaG = g => g.every(chs => !chs.map(o => o.ch).join("").trim());
+    const alturaEstrofe = i => { let h = 0; for (let j = i; j < grupos.length && !vaziaG(grupos[j]); j++) h += grupos[j].length * lh; return h; };
+    grupos.forEach((g, gi) => {
+      if (!vaziaG(g) && (gi === 0 || vaziaG(grupos[gi - 1]))) {
+        const h = alturaEstrofe(gi);
+        if (y + h > lim && y > topo && h <= H - M - topoN) proxima();
+      }
+      if (vaziaG(g) && y === topo) return; // não começa coluna com linha em branco
+      if (y + g.length * lh > lim && y > topo) proxima();
+      g.forEach(chars => {
+        if (y + lh > lim) proxima();
+        let x = M + col * (colW + GAP), buf = "", a = null;
+        const sai = () => {
+          if (!buf) return;
+          doc.setFont("courier", a ? "bold" : "normal");
+          if (a && !corPreta) doc.setTextColor(29, 78, 216); else doc.setTextColor(15, 23, 42);
+          doc.text(buf, x, y + lh * 0.75); x += buf.length * cw; buf = "";
+        };
+        chars.forEach(o => { if (o.a !== a) { sai(); a = o.a; } buf += o.ch; });
+        sai(); y += lh;
+      });
+    });
+  });
+  // rodapé
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(148, 163, 184); doc.text("Feito com CifraBox" + (n > 1 ? " · página " + i + " de " + n : ""), M, H - 6); }
+  return doc;
+}
+function nomeArquivo(itens) {
+  const hoje = new Date();
+  const base = itens.length === 1 ? itens[0].m.nome + " - " + itens[0].tom
+    : "Cifras " + String(hoje.getDate()).padStart(2, "0") + "-" + String(hoje.getMonth() + 1).padStart(2, "0") + " (" + itens.length + " músicas)";
+  return (base.replace(/[^\p{L}\p{N} _.()-]/gu, "").trim() || "cifras") + ".pdf";
+}
+// enviar = true tenta abrir o compartilhar do celular (WhatsApp etc.); se não der, baixa o arquivo
+function gerarPDF(itens, enviar) {
+  if (!window.jspdf) { toast("Não deu para gerar o PDF agora. Verifique sua internet e tente de novo."); return; }
+  if (!itens.length) { toast("Selecione pelo menos uma música."); return; }
+  try {
+    const doc = montaPDF(itens), nome = nomeArquivo(itens);
+    if (enviar) {
+      try {
+        const file = new File([doc.output("blob")], nome, { type: "application/pdf" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: nome }).catch(() => {});
+          return;
+        }
+      } catch (e) {}
+      doc.save(nome);
+      toast("Seu aparelho não deixa enviar direto daqui. O PDF foi baixado: é só mandar no grupo. 📲");
+      return;
+    }
+    doc.save(nome);
+    toast(demo ? "PDF gerado! Se não baixar aqui no chat, funciona no site publicado." : "PDF salvo! 📄 Confira seus downloads.");
+  } catch (e) { toast("Não deu para gerar o PDF. Tente de novo."); }
+}
+$("btnPDF").onclick = () => gerarPDF([{ m: atual, tom: tomAtual, capo }], false);
+
+// ---------- Selecionar várias músicas ----------
+function setSelecionando(v) {
+  selecionando = v; sel = [];
+  document.body.classList.toggle("selecionando", v);
+  $("selBar").classList.toggle("hide", !v);
+  $("btnSel").textContent = v ? "Cancelar seleção" : "☑️ Selecionar";
+  render();
+}
+function atualizaSel() {
+  $("selN").textContent = sel.length ? (sel.length === 1 ? "1 música selecionada" : sel.length + " músicas selecionadas") : "Toque nas músicas para selecionar";
+}
+// Escolher tom e capo de cada música selecionada
+function opcoesSel(m) {
+  const e = escolhaDe(m);
+  const box = document.createElement("div"); box.className = "selOpts";
+  const mk = (txt, sel) => { const l = document.createElement("label"); l.textContent = txt; l.appendChild(sel); return l; };
+  const sTom = document.createElement("select"), sCapo = document.createElement("select");
+  (ehMenor(m.tom_original) ? TONS_MEN : TONS_MAI).forEach(t => { const o = document.createElement("option"); o.value = t; o.textContent = t + (t === m.tom_original ? " (original)" : ""); sTom.appendChild(o); });
+  sTom.value = e.tom;
+  const capos = () => {
+    sCapo.textContent = "";
+    for (let i = 0; i < 12; i++) { const o = document.createElement("option"); o.value = i; o.textContent = i ? i + "ª casa (forma " + formaPara(m, sTom.value, i) + ")" : "Sem capo"; sCapo.appendChild(o); }
+    sCapo.value = escolhaDe(m).capo;
+  };
+  capos();
+  const salva = () => { escolhas[m.id] = { tom: sTom.value, capo: +sCapo.value }; };
+  sTom.onchange = () => { salva(); capos(); };
+  sCapo.onchange = salva;
+  box.append(mk("Tom", sTom), mk("Capotraste", sCapo));
+  return box;
+}
+const itensSel = () => sel.map(id => musicas.find(m => m.id === id)).filter(Boolean).map(m => ({ m, ...escolhaDe(m) }));
+$("btnSel").onclick = () => setSelecionando(!selecionando);
+$("selCancelar").onclick = () => setSelecionando(false);
+$("selBaixar").onclick = () => gerarPDF(itensSel(), false);
+$("selImprimir").onclick = () => { const it = itensSel(); if (!it.length) return toast("Selecione pelo menos uma música."); imprimir(it); };
+$("selEnviar").onclick = () => gerarPDF(itensSel(), true);
+
+$("btnImprimir").onclick = () => imprimir([{ m: atual, tom: tomAtual, capo }]);
+
+// ---------- Tema claro / escuro ----------
+// O tema fica salvo na sua conta (no Supabase), então vale em qualquer aparelho
+function setTema(escuro, salvar) {
+  if (salvar && sb && !demo && user) sb.auth.updateUser({ data: { tema: escuro ? "escuro" : "claro" } }).catch(() => {});
+  if (escuro) document.documentElement.dataset.tema = "escuro"; else delete document.documentElement.dataset.tema;
+  $("btnTema").textContent = escuro ? "☀️" : "🌙";
+  $("btnTema").title = escuro ? "Tema claro" : "Tema escuro";
+  $("btnTema").setAttribute("aria-label", escuro ? "Mudar para tema claro" : "Mudar para tema escuro");
+}
+$("btnTema").onclick = () => setTema(document.documentElement.dataset.tema !== "escuro", true);
+
+// ---------- Início ----------
+function ativaDemo() {
+  demo = true; sb = null;
+  musicas = EXEMPLOS.map(m => ({ ...m }));
+  abas = CATS_PADRAO.map((nome, i) => ({ id: "a" + i, nome }));
+  $("demo").classList.remove("hide");
+}
+async function conexaoOk() {
+  try {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000);
+    const r = await fetch(SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/health", { headers: { apikey: SUPABASE_KEY }, signal: c.signal });
+    clearTimeout(t);
+    return r.status < 500;
+  } catch (e) { return false; }
+}
+async function iniciar() {
+  if (!SUPABASE_URL || !SUPABASE_KEY || !window.supabase || !(await conexaoOk())) { ativaDemo(); mostra("vAuth"); return; }
+  try {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const { data } = await sb.auth.getSession();
+    if (data.session) entrou(data.session.user); else mostra("vAuth");
+    sb.auth.onAuthStateChange((evento, sessao) => {
+      if (sessao && sessao.user && (!user || user.id !== sessao.user.id)) entrou(sessao.user);
+      else if (!sessao && user) saiu();
+    });
+  } catch (e) { ativaDemo(); mostra("vAuth"); }
+}
+iniciar();
+}
+</script>
+</body>
+</html>
