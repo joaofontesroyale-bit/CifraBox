@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Segurança: só deixa a página carregar scripts do jsDelivr e falar com o seu Supabase.
+     Se trocar de projeto no Supabase, troque o endereço em connect-src também. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cgyhgjfvaupxoinbigqi.supabase.co wss://cgyhgjfvaupxoinbigqi.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>CifraBox</title>
 <meta name="claude:search" content="CifraBox é um app para guardar cifras de músicas, separar em abas que você cria e exclui (Culto, Juventude, Ministério Infantil), trocar o tom com um toque e imprimir ou gerar PDF. Visual branco com detalhes azuis, pensado para celular. Parecido com um caderno de cifras ou songbook com transpositor.">
 <meta name="description" content="Escolha o tom, imprima e toque.">
@@ -114,7 +118,7 @@ textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px
     <label for="email">E-mail</label>
     <input id="email" type="email" autocomplete="email" placeholder="voce@email.com" required>
     <label for="senha">Senha</label>
-    <input id="senha" type="password" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" required>
+    <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" required>
     <button class="btn pri" id="btnAuth" type="submit">Entrar</button>
     <div id="authMsg" class="msg hide" role="alert"></div>
   </form>
@@ -238,7 +242,7 @@ body.selecionando main{padding-bottom:300px}
     <select id="mCapo"></select>
     <p class="hint">Se a cifra que você vai colar usa capo, escolha a casa. Ex.: tom E com capo na 2ª casa = acordes na forma de D.</p>
     <label for="mCifra">Cifra</label>
-    <textarea id="mCifra" spellcheck="false" placeholder="Cole aqui a cifra, com os acordes em cima da letra:
+    <textarea id="mCifra" maxlength="30000" spellcheck="false" placeholder="Cole aqui a cifra, com os acordes em cima da letra:
 
 G          D
 Exemplo de letra aqui"></textarea>
@@ -250,7 +254,7 @@ Exemplo de letra aqui"></textarea>
     </div>
     <p class="hint" id="simpHint">O app cria a versão simplificada sozinho, trocando os acordes difíceis pelos básicos.</p>
     <div id="simpBox" class="hide">
-      <textarea id="mSimp" spellcheck="false" placeholder="Escreva ou cole aqui a sua versão simplificada da cifra" style="margin-top:8px"></textarea>
+      <textarea id="mSimp" maxlength="30000" spellcheck="false" placeholder="Escreva ou cole aqui a sua versão simplificada da cifra" style="margin-top:8px"></textarea>
       <button type="button" class="btn" id="btnGerarSimp" style="margin-top:8px">✨ Preencher a partir da cifra</button>
     </div>
     <div class="actions">
@@ -416,8 +420,9 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
 </div>
 <div id="printArea"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- Bibliotecas com versão fixa e verificação de integridade: se o arquivo do CDN for alterado, o navegador bloqueia -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
 <script>
 {
 // =====================================================
@@ -634,7 +639,7 @@ function erroAmigavel(e) {
   const m = (e && (e.message || e.error_description) || "").toLowerCase();
   if (m.includes("invalid login")) return "E-mail ou senha incorretos.";
   if (m.includes("already registered") || m.includes("already been registered")) return "Este e-mail já está cadastrado. Tente entrar.";
-  if (m.includes("at least 6") || m.includes("password should")) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (m.includes("password should") || m.includes("at least") || m.includes("weak")) return "Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.";
   if (m.includes("invalid") && m.includes("email")) return "Esse e-mail não parece válido. Confira e tente de novo.";
   if (m.includes("email not confirmed")) return "Seu e-mail ainda não foi confirmado. Veja sua caixa de entrada.";
   if (m.includes("rate limit") || m.includes("too many")) return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
@@ -649,6 +654,7 @@ function setModo(criar) {
   $("tabCriar").classList.toggle("on", criar); $("tabEntrar").classList.toggle("on", !criar);
   $("btnAuth").textContent = criar ? "Criar conta" : "Entrar";
   $("senha").autocomplete = criar ? "new-password" : "current-password";
+  $("senha").placeholder = criar ? "Mínimo de 8 caracteres" : "Sua senha";
   $("authMsg").classList.add("hide");
 }
 $("tabEntrar").onclick = () => setModo(false);
@@ -660,6 +666,7 @@ $("fAuth").addEventListener("submit", async ev => {
   ev.preventDefault();
   const email = $("email").value.trim(), senha = $("senha").value;
   if (!/^\S+@\S+\.\S+$/.test(email)) return authMsg("Digite um e-mail válido.");
+  if (modoCriar && senha.length < 8) return authMsg("Para sua segurança, a senha precisa ter pelo menos 8 caracteres.");
   if (senha.length < 6) return authMsg("A senha precisa ter pelo menos 6 caracteres.");
   const b = $("btnAuth"); b.disabled = true; b.textContent = "Aguarde...";
   try {
@@ -693,7 +700,10 @@ function entrou(u) {
 }
 function saiu() {
   user = null; $("who").textContent = ""; $("btnSair").classList.add("hide");
-  if (!demo) musicas = [];
+  if (!demo) { musicas = []; abas = []; }
+  atual = null; sel = []; Object.keys(escolhas).forEach(k => delete escolhas[k]);
+  $("sheet").textContent = ""; $("printArea").textContent = ""; $("lista").textContent = "";
+  if (selecionando) setSelecionando(false);
   setModo(false); mostra("vAuth");
 }
 
@@ -723,6 +733,7 @@ function pedirTexto(o = {}) {
 async function novaAba() {
   const nome = await pedirTexto();
   if (!nome) return;
+  if (nome.length > 40) { toast("O nome da aba pode ter até 40 letras."); return; }
   if (categorias().some(c => c.toLowerCase() === nome.toLowerCase())) { toast("Já existe uma aba com esse nome."); return; }
   try { abas.push(await db.criarAba(nome)); filtroCat = nome; render(); toast("Aba \"" + nome + "\" criada! 📁"); }
   catch (e) { toast(erroAmigavel(e)); }
@@ -896,6 +907,7 @@ $("fMusica").addEventListener("submit", async ev => {
   if (cat === "__nova") cat = $("mCatNova").value.trim();
   if (!nome) { fm.textContent = "Dê um nome para a música."; fm.classList.remove("hide"); return; }
   if (!cifra) { fm.textContent = "Cole a cifra da música."; fm.classList.remove("hide"); return; }
+  if (cifra.length > 30000 || nome.length > 120 || (cat && cat.length > 40)) { fm.textContent = "Texto grande demais. A cifra pode ter até 30 mil caracteres."; fm.classList.remove("hide"); return; }
   const simpTxt = simpManual ? normaliza($("mSimp").value).replace(/\s+$/, "") : "";
   if (simpManual && !simpTxt) { fm.textContent = "Escreva a versão simplificada ou escolha \"Automática\"."; fm.classList.remove("hide"); return; }
   const dados = { nome, artista: $("mArtista").value.trim() || null, tom_original: $("mTom").value, capo: +$("mCapo").value || 0, categoria: cat || null, cifra, cifra_simplificada: simpTxt || null };
@@ -1102,8 +1114,11 @@ function montaPDF(itens) {
         const sai = () => {
           if (!buf) return;
           doc.setFont("courier", a ? "bold" : "normal");
-          if (a && !corPreta) doc.setTextColor(29, 78, 216); else doc.setTextColor(15, 23, 42);
-          doc.text(buf, x, y + lh * 0.75); x += buf.length * cw; buf = "";
+          const cor = a && !corPreta ? [29, 78, 216] : [15, 23, 42];
+          doc.setTextColor(...cor); doc.setDrawColor(...cor);
+          // a Courier padrão do PDF é muito fininha: um contorno leve deixa a letra com peso normal
+          doc.setLineWidth(pt * (a ? 0.004 : 0.009));
+          doc.text(buf, x, y + lh * 0.75, { renderingMode: "fillThenStroke" }); x += buf.length * cw; buf = "";
         };
         chars.forEach(o => { if (o.a !== a) { sai(); a = o.a; } buf += o.ch; });
         sai(); y += lh;
