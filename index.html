@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- Segurança: só deixa a página carregar scripts do jsDelivr e falar com o seu Supabase.
      Se trocar de projeto no Supabase, troque o endereço em connect-src também. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cgyhgjfvaupxoinbigqi.supabase.co wss://cgyhgjfvaupxoinbigqi.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cgyhgjfvaupxoinbigqi.supabase.co wss://cgyhgjfvaupxoinbigqi.supabase.co https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>CifraBox</title>
 <meta name="claude:search" content="CifraBox é um app para guardar cifras de músicas, separar em abas que você cria e exclui (Culto, Juventude, Ministério Infantil), trocar o tom com um toque e imprimir ou gerar PDF. Visual branco com detalhes azuis, pensado para celular. Parecido com um caderno de cifras ou songbook com transpositor.">
@@ -13,14 +13,14 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: amigável e limpo, como um caderno de músicas da igreja
    IDEA: uma folha de cifra impressa, branca, com acordes em azul
    PICTURE: a própria cifra, grande, com os acordes destacados
    COLOUR and TYPE: branco, azul #1d4ed8, azul claro #eff6ff; Figtree + monoespaçada nas cifras
    LAYOUT: uma coluna central, celular primeiro, até 760px */
-:root{color-scheme:light;--bg:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--blue:#1d4ed8;--blue2:#2563eb;--sky:#eff6ff;--red:#dc2626;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace}
+:root{color-scheme:light;--bg:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--blue:#1d4ed8;--blue2:#2563eb;--sky:#eff6ff;--red:#dc2626;--mono:"Roboto Mono",ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -297,6 +297,11 @@ Exemplo de letra aqui"></textarea>
 .vbtns .pri{margin-left:auto}
 .sheet{font-family:var(--mono);font-size:var(--fs,15px);line-height:1.5;white-space:pre;overflow-x:auto;margin:0;padding:4px 0 20px}
 .sheet .ch{color:var(--chc,var(--blue));font-weight:700}
+.ln{display:block;min-height:1.5em}
+.cl{display:block;position:relative;height:1.6em}
+.cl>span{position:absolute;top:0;white-space:pre}
+.cl .ch{font-size:1.15em;font-weight:700;line-height:1.4}
+.cl .rot{font-size:1em}
 @media(min-width:620px){.keys{grid-template-columns:repeat(12,minmax(0,1fr))}}
 </style>
 <section id="vVer" class="hide">
@@ -382,6 +387,7 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
   #printArea .ptom{font-size:9pt;color:#64748b;margin:0 0 14pt}
   #printArea pre{font-family:var(--mono);font-size:var(--pfs,11pt);line-height:1.4;white-space:pre-wrap;margin:0}
   #printArea pre .ln{display:block;min-height:1.4em}
+  #printArea pre .cl{height:1.55em}
   #printArea pre .g,#printArea pre .estrofe{display:block;break-inside:avoid;page-break-inside:avoid}
   #printArea .pm+.pm{break-before:page;page-break-before:always}
   #printArea.duas pre{column-count:2;column-gap:10mm;column-rule:1px solid #e2e8f0}
@@ -554,15 +560,31 @@ function simplificaTexto(txt, tom) {
   try { return transpCifra(txt, 0, USA_BEMOL.has(tom)).map(l => l.map(p => p.t).join("").replace(/\s+$/, "")).join("\n"); }
   finally { simpAuto = false; }
 }
+// Uma linha da cifra. Linhas só de acordes: cada acorde é posicionado na coluna certa
+// (medida no tamanho da letra), então ele pode ser maior sem desalinhar da letra de baixo.
+function linhaEl(partes) {
+  if (partes.length === 1 && partes[0].ch) {
+    const d = document.createElement("span"); d.className = "cl";
+    const t = partes[0].t;
+    t.replace(/\S+/g, (tok, pos) => {
+      const o = document.createElement("span"); o.style.left = pos + "ch";
+      const b = document.createElement("b"); b.className = ehAcorde(tok) ? "ch" : "ch rot"; b.textContent = tok; // rótulos (Intro:) ficam no tamanho normal
+      o.appendChild(b); d.appendChild(o);
+    });
+    d.style.minWidth = (t.length + 3) + "ch";
+    return d;
+  }
+  const d = document.createElement("span"); d.className = "ln";
+  partes.forEach(p => {
+    if (p.ch) { const b = document.createElement("b"); b.className = "ch"; b.textContent = p.t; d.appendChild(b); }
+    else d.appendChild(document.createTextNode(p.t));
+  });
+  if (!d.textContent.trim()) d.textContent = "\u00a0";
+  return d;
+}
 function desenhaCifra(el, linhas) {
   el.textContent = "";
-  linhas.forEach((linha, i) => {
-    if (i) el.appendChild(document.createTextNode("\n"));
-    linha.forEach(p => {
-      if (p.ch) { const sp = document.createElement("span"); sp.className = "ch"; sp.textContent = p.t; el.appendChild(sp); }
-      else el.appendChild(document.createTextNode(p.t));
-    });
-  });
+  linhas.forEach(l => el.appendChild(linhaEl(l)));
 }
 
 // ---------- Dados de exemplo (modo demonstração) ----------
@@ -1005,15 +1027,7 @@ document.querySelectorAll("[data-simp]").forEach(b => b.onclick = () => setSimpl
 function desenhaImpressao(el, m, s, bemol) {
   el.textContent = "";
   const linhas = linhasDe(m, s, bemol);
-  const fazLinha = partes => {
-    const d = document.createElement("span"); d.className = "ln";
-    partes.forEach(p => {
-      if (p.ch) { const sp = document.createElement("span"); sp.className = "ch"; sp.textContent = p.t; d.appendChild(sp); }
-      else d.appendChild(document.createTextNode(p.t));
-    });
-    if (!d.textContent.trim()) d.textContent = "\u00a0";
-    return d;
-  };
+  const fazLinha = linhaEl;
   const vazia = l => !l.map(p => p.t).join("").trim();
   const soAcorde = l => l.length === 1 && l[0].ch && !/^\[/.test(l[0].t);
   let est = document.createElement("span"); est.className = "estrofe"; el.appendChild(est);
@@ -1052,8 +1066,35 @@ function textoTomPara(m, tom, cp) {
 const textoTom = () => textoTomPara(atual, tomAtual, capo);
 
 // Gera um PDF de verdade com uma ou várias músicas (cada uma começa numa página)
+// Fontes do PDF: Roboto Mono (bem mais legível que a Courier padrão). Se não carregar, usa a Courier.
+const FONTES_PDF = {
+  normal: ["https://cdn.jsdelivr.net/npm/@expo-google-fonts/roboto-mono@0.4.2/400Regular/RobotoMono_400Regular.ttf", "sha384-tm+oA2OztmEGNW7EWD8nhKUAXdD3d7td+HNphI8ZWQOeDCGWLuDpnuYdl8pi/gIV"],
+  bold: ["https://cdn.jsdelivr.net/npm/@expo-google-fonts/roboto-mono@0.4.2/700Bold/RobotoMono_700Bold.ttf", "sha384-KziUk76YcO7BnNCo3wdZwICLHpEvNxatEFfmdkxSSYoc4FeU3wkMGXFvmZyNxWRC"]
+};
+let fontesPDF = null;
+async function carregaFontesPDF() {
+  if (fontesPDF) return;
+  try {
+    const b64 = async ([url, integ]) => {
+      const r = await fetch(url, { integrity: integ });
+      const u = new Uint8Array(await r.arrayBuffer());
+      let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      return btoa(s);
+    };
+    const [n, bd] = await Promise.all([b64(FONTES_PDF.normal), b64(FONTES_PDF.bold)]);
+    fontesPDF = { n, bd };
+  } catch (e) { fontesPDF = null; }
+}
 function montaPDF(itens) {
   const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  let FAM = "courier";
+  if (fontesPDF) {
+    try {
+      doc.addFileToVFS("RobotoMono-R.ttf", fontesPDF.n); doc.addFont("RobotoMono-R.ttf", "RobotoMono", "normal");
+      doc.addFileToVFS("RobotoMono-B.ttf", fontesPDF.bd); doc.addFont("RobotoMono-B.ttf", "RobotoMono", "bold");
+      FAM = "RobotoMono";
+    } catch (e) { FAM = "courier"; }
+  }
   const M = 14, W = 210, H = 297, GAP = 8;
   const pt = colunas === 2 ? 8.5 : 11;
   const lh = pt * 0.3528 * 1.4, cw = pt * 0.3528 * 0.6;
@@ -1113,12 +1154,18 @@ function montaPDF(itens) {
         let x = M + col * (colW + GAP), buf = "", a = null;
         const sai = () => {
           if (!buf) return;
-          doc.setFont("courier", a ? "bold" : "normal");
+          doc.setFont(FAM, a ? "bold" : "normal");
           const cor = a && !corPreta ? [29, 78, 216] : [15, 23, 42];
           doc.setTextColor(...cor); doc.setDrawColor(...cor);
-          // a Courier padrão do PDF é muito fininha: um contorno leve deixa a letra com peso normal
-          doc.setLineWidth(pt * (a ? 0.004 : 0.009));
-          doc.text(buf, x, y + lh * 0.75, { renderingMode: "fillThenStroke" }); x += buf.length * cw; buf = "";
+          // na Courier (reserva) um contorno leve dá peso normal à letra
+          const op = FAM === "courier" ? { renderingMode: "fillThenStroke" } : {};
+          if (FAM === "courier") doc.setLineWidth(pt * (a ? 0.004 : 0.009));
+          if (a) {
+            // acordes um pouco maiores, cada um na sua coluna (medida no tamanho da letra)
+            buf.replace(/\S+/g, (tok, pos) => { doc.setFontSize(ehAcorde(tok) ? pt * 1.15 : pt); doc.text(tok, x + pos * cw, y + lh * 0.78, op); });
+            doc.setFontSize(pt);
+          } else doc.text(buf, x, y + lh * 0.75, op);
+          x += buf.length * cw; buf = "";
         };
         chars.forEach(o => { if (o.a !== a) { sai(); a = o.a; } buf += o.ch; });
         sai(); y += lh;
@@ -1227,6 +1274,7 @@ async function conexaoOk() {
   } catch (e) { return false; }
 }
 async function iniciar() {
+  carregaFontesPDF();
   if (!SUPABASE_URL || !SUPABASE_KEY || !window.supabase || !(await conexaoOk())) { ativaDemo(); mostra("vAuth"); return; }
   try {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
