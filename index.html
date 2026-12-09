@@ -128,22 +128,25 @@ textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px
   <form id="fRec" class="hide" novalidate>
     <h2 style="font-size:22px;margin:6px 0 4px">Trocar a senha</h2>
     <div id="rec1">
-      <p class="sub" style="margin:0 0 4px">Digite o e-mail da sua conta. Vamos mandar um código pra ele.</p>
+      <p class="sub" style="margin:0 0 4px">Digite o e-mail da sua conta. Vamos mandar um link pra você criar uma senha nova.</p>
       <label for="recEmail">E-mail</label>
       <input id="recEmail" type="email" autocomplete="email" placeholder="voce@email.com">
-      <button class="btn pri" id="btnRecEnviar" type="button" style="width:100%;margin-top:16px">Enviar código</button>
+      <button class="btn pri" id="btnRecEnviar" type="button" style="width:100%;margin-top:16px">Enviar link</button>
     </div>
     <div id="rec2" class="hide">
-      <p class="sub" style="margin:0 0 4px" id="recTxt"></p>
-      <label for="recCodigo">Código</label>
-      <input id="recCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Código do e-mail">
+      <p class="msg ok" id="recTxt" style="margin-top:8px"></p>
+      <p class="esqueci"><button type="button" class="linkSutil" id="btnRecReenviar">Reenviar link</button></p>
+    </div>
+    <div id="rec3" class="hide">
+      <p class="sub" style="margin:0 0 4px">Crie sua nova senha.</p>
       <label for="recSenha">Nova senha</label>
       <input id="recSenha" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres">
-      <button class="btn pri" id="btnRecTrocar" type="button" style="width:100%;margin-top:16px">Trocar senha</button>
-      <p class="esqueci"><button type="button" class="linkSutil" id="btnRecReenviar">Reenviar código</button></p>
+      <label for="recSenha2">Repita a nova senha</label>
+      <input id="recSenha2" type="password" autocomplete="new-password" placeholder="Digite de novo">
+      <button class="btn pri" id="btnRecTrocar" type="button" style="width:100%;margin-top:16px">Salvar nova senha</button>
     </div>
     <div id="recMsg" class="msg hide" role="alert"></div>
-    <p class="esqueci"><button type="button" class="linkSutil" id="btnRecVoltar">← Voltar para entrar</button></p>
+    <p class="esqueci" id="recVoltarBox"><button type="button" class="linkSutil" id="btnRecVoltar">← Voltar para entrar</button></p>
   </form>
 </section>
 
@@ -791,62 +794,63 @@ function setModo(criar) {
 }
 $("tabEntrar").onclick = () => setModo(false);
 
-// ---------- Esqueci minha senha: código por e-mail ----------
-let trocandoSenha = false;
+// ---------- Esqueci minha senha: link por e-mail ----------
+// 1) a pessoa pede o link  2) abre o e-mail e toca em "Reset password"
+// 3) o CifraBox abre com a tela "Nova senha"  4) salva e já entra
+let trocandoSenha = false; // true quando o app abriu pelo link de troca de senha
 function recMsg(t, ok) { const el = $("recMsg"); el.textContent = t; el.className = "msg " + (ok ? "ok" : "err"); }
-function abreRec(v) {
+function abreRec(v, etapa) {
   $("fAuth").classList.toggle("hide", v); document.querySelector(".tabs").classList.toggle("hide", v);
   $("fRec").classList.toggle("hide", !v);
-  $("rec1").classList.remove("hide"); $("rec2").classList.add("hide"); $("recMsg").classList.add("hide");
-  if (v) { $("recEmail").value = $("email").value.trim(); $("recCodigo").value = ""; $("recSenha").value = ""; $("recEmail").focus(); }
+  ["rec1", "rec2", "rec3"].forEach(id => $(id).classList.toggle("hide", id !== (etapa || "rec1")));
+  $("recVoltarBox").classList.toggle("hide", etapa === "rec3");
+  $("recMsg").classList.add("hide");
+  if (v && (etapa || "rec1") === "rec1") { $("recEmail").value = $("email").value.trim(); $("recEmail").focus(); }
+  if (v && etapa === "rec3") { $("recSenha").value = ""; $("recSenha2").value = ""; $("recSenha").focus(); }
 }
 $("btnEsqueci").onclick = () => abreRec(true);
 $("btnRecVoltar").onclick = () => abreRec(false);
-async function enviarCodigo() {
+async function enviarLink() {
   const email = $("recEmail").value.trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) return recMsg("Digite um e-mail válido.");
   if (demo) return recMsg("No modo demonstração não dá pra enviar e-mail. Isso funciona no site publicado.");
   const b = $("btnRecEnviar"); b.disabled = true; b.textContent = "Enviando...";
   try {
-    const { error } = await sb.auth.resetPasswordForEmail(email);
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
     if (error) throw error;
-    $("rec1").classList.add("hide"); $("rec2").classList.remove("hide");
+    abreRec(true, "rec2");
     // a mesma mensagem pra qualquer e-mail: ninguém descobre quem tem conta
-    $("recTxt").textContent = "Se " + email + " tiver uma conta, chegou um código nele. Olhe também o spam.";
-    $("recMsg").classList.add("hide"); $("recCodigo").focus();
+    $("recTxt").textContent = "Se " + email + " tiver uma conta, mandamos um link pra ele. Abra o e-mail (olhe também o spam) e toque em \"Reset password\".";
   } catch (e) {
     const m = (e.message || "").toLowerCase();
     recMsg(m.includes("rate") || m.includes("seconds") ? "Muitos pedidos seguidos. Espere alguns minutos e tente de novo."
       : m.includes("not authorized") ? "Esse e-mail ainda não pode receber mensagens do app. Fale com quem administra o CifraBox."
       : erroAmigavel(e));
-  } finally { b.disabled = false; b.textContent = "Enviar código"; }
+  } finally { b.disabled = false; b.textContent = "Enviar link"; }
 }
-$("btnRecEnviar").onclick = enviarCodigo;
-$("btnRecReenviar").onclick = () => { $("rec2").classList.add("hide"); $("rec1").classList.remove("hide"); enviarCodigo(); };
+$("btnRecEnviar").onclick = enviarLink;
+$("btnRecReenviar").onclick = () => { abreRec(true, "rec1"); enviarLink(); };
+// chegou pelo link do e-mail: mostra a tela de nova senha
+function abreNovaSenha() { trocandoSenha = true; mostra("vAuth"); abreRec(true, "rec3"); }
 $("btnRecTrocar").onclick = async () => {
-  const email = $("recEmail").value.trim(), codigo = $("recCodigo").value.replace(/\s/g, ""), nova = $("recSenha").value;
-  if (!/^\d{6,10}$/.test(codigo)) return recMsg("Digite o código que chegou no e-mail (só os números).");
+  const nova = $("recSenha").value;
   if (nova.length < 8) return recMsg("A nova senha precisa ter pelo menos 8 caracteres.");
-  const b = $("btnRecTrocar"); b.disabled = true; b.textContent = "Trocando...";
-  trocandoSenha = true;
+  if (nova !== $("recSenha2").value) return recMsg("As duas senhas não são iguais.");
+  const b = $("btnRecTrocar"); b.disabled = true; b.textContent = "Salvando...";
   try {
-    const { data, error } = await sb.auth.verifyOtp({ email, token: codigo, type: "recovery" });
-    if (error) throw Object.assign(error, { codigo: true });
     const r = await sb.auth.updateUser({ password: nova });
     if (r.error) throw r.error;
     trocandoSenha = false;
+    history.replaceState(null, "", location.pathname); // limpa o link da barra de endereço
     abreRec(false);
     toast("Senha trocada! 🔒");
-    entrou((r.data && r.data.user) || data.user);
+    entrou(r.data.user);
   } catch (e) {
-    trocandoSenha = false;
-    if (e.codigo) { recMsg("Código errado ou vencido. Confira ou peça um novo."); }
-    else {
-      await sb.auth.signOut().catch(() => {});
-      const m = (e.message || "").toLowerCase();
-      recMsg(m.includes("different from the old") || m.includes("same") ? "A nova senha precisa ser diferente da antiga." : erroAmigavel(e));
-    }
-  } finally { b.disabled = false; b.textContent = "Trocar senha"; }
+    const m = (e.message || "").toLowerCase();
+    recMsg(m.includes("different from the old") || m.includes("same") ? "A nova senha precisa ser diferente da antiga."
+      : m.includes("session") || m.includes("expired") || m.includes("jwt") ? "O link venceu. Peça um novo em \"Esqueci minha senha\"."
+      : erroAmigavel(e));
+  } finally { b.disabled = false; b.textContent = "Salvar nova senha"; }
 };
 $("tabCriar").onclick = () => setModo(true);
 
@@ -1654,14 +1658,24 @@ async function iniciar() {
   carregaFontesPDF();
   if (!SUPABASE_URL || !SUPABASE_KEY || !window.supabase || !(await conexaoOk())) { ativaDemo(); mostra("vAuth"); return; }
   try {
-    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const { data } = await sb.auth.getSession();
-    if (data.session) entrou(data.session.user); else mostra("vAuth");
+    // veio pelo link "Reset password" do e-mail?
+    const veioDoLink = /type=recovery/.test(location.hash + location.search);
+    const erroLink = /error_code=|error=/.test(location.hash + location.search);
+    if (veioDoLink) trocandoSenha = true; // não entra no app antes de salvar a senha nova
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: "implicit", detectSessionInUrl: true, persistSession: true } });
     sb.auth.onAuthStateChange((evento, sessao) => {
-      if (trocandoSenha || evento === "PASSWORD_RECOVERY") return; // durante a troca de senha, só entra depois de salvar a nova
+      if (evento === "PASSWORD_RECOVERY") { abreNovaSenha(); return; }
+      if (trocandoSenha) return; // durante a troca de senha, só entra depois de salvar a nova
       if (sessao && sessao.user && (!user || user.id !== sessao.user.id)) entrou(sessao.user);
       else if (!sessao && user) saiu();
     });
+    const { data } = await sb.auth.getSession();
+    if (erroLink) {
+      history.replaceState(null, "", location.pathname);
+      mostra("vAuth"); abreRec(true, "rec1"); recMsg("Esse link já foi usado ou venceu. Peça um novo aqui embaixo.");
+    } else if (veioDoLink && data.session) abreNovaSenha();
+    else if (data.session) { if (!user) entrou(data.session.user); }
+    else if (!user) mostra("vAuth");
   } catch (e) { ativaDemo(); mostra("vAuth"); }
 }
 iniciar();
