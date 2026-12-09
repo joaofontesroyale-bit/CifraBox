@@ -248,6 +248,8 @@ body.selecionando main{padding-bottom:300px}
 
 <!-- ===== FORMULÁRIO ===== -->
 <style>
+.importar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px;padding:10px 12px;border:1px dashed #93c5fd;border-radius:14px;background:var(--sky)}
+.importar .btn{margin:0;min-height:40px;font-size:14px;cursor:pointer}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
@@ -256,6 +258,11 @@ body.selecionando main{padding-bottom:300px}
 <section id="vForm" class="hide">
   <button class="btn ghost" id="formVoltar" style="padding-left:0">← Voltar</button>
   <h2 id="formTitulo">Nova cifra</h2>
+  <div class="importar" id="importBox">
+    <label class="btn" for="arqWord">📄 Importar do Word</label>
+    <input type="file" id="arqWord" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+    <span class="hint" style="margin:0">Escolha um arquivo .docx (ou .txt) e o app preenche tudo.</span>
+  </div>
   <form id="fMusica" novalidate>
     <label for="mNome">Nome da música</label>
     <input id="mNome" maxlength="120" placeholder="Ex.: Grande é o Senhor" required>
@@ -1072,6 +1079,167 @@ function preencheCapo(valor) {
   sel.value = v;
 }
 $("mTom").addEventListener("change", () => preencheCapo());
+// ---------- Importar do Word (.docx) ou .txt ----------
+// Um .docx é um arquivo zip; lemos o word/document.xml direto no navegador, sem enviar a lugar nenhum.
+async function lerDocx(buf, arquivo = "word/document.xml") {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let fimDir = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { fimDir = i; break; }
+  if (fimDir < 0) throw new Error("arquivo inválido");
+  const n = dv.getUint16(fimDir + 10, true); let p = dv.getUint32(fimDir + 16, true);
+  for (let k = 0; k < n; k++) {
+    const metodo = dv.getUint16(p + 10, true), tam = dv.getUint32(p + 20, true);
+    const lnNome = dv.getUint16(p + 28, true), lnExtra = dv.getUint16(p + 30, true), lnCom = dv.getUint16(p + 32, true);
+    const local = dv.getUint32(p + 42, true);
+    const nome = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + lnNome));
+    if (nome === arquivo) {
+      const ini = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+      let dados = u8.subarray(ini, ini + tam);
+      if (metodo === 8) {
+        if (!("DecompressionStream" in window)) throw new Error("navegador antigo");
+        dados = new Uint8Array(await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+      }
+      return new TextDecoder().decode(dados);
+    }
+    p += 46 + lnNome + lnExtra + lnCom;
+  }
+  if (arquivo !== "word/document.xml") return "";
+  throw new Error("arquivo inválido");
+}
+// fonte e tamanho usados no Word (pra saber onde os acordes estavam de verdade na tela)
+function fonteDoWord(docXml, estilosXml, temaXml) {
+  const cont = {};
+  (docXml.match(/w:rFonts [^>]*w:ascii="([^"]+)"/g) || []).forEach(m => { const f = m.match(/w:ascii="([^"]+)"/)[1]; cont[f] = (cont[f] || 0) + 1; });
+  let fonte = Object.keys(cont).sort((a, b) => cont[b] - cont[a])[0];
+  if (!fonte) { const m = (estilosXml || "").match(/<w:docDefaults>[\s\S]*?w:ascii="([^"]+)"/); fonte = m ? m[1] : ""; }
+  if (!fonte || /^\+|minor|major/i.test(fonte)) {
+    // fonte do tema do Word (Aptos nas versões novas, Calibri nas antigas)
+    const m = (temaXml || "").match(/<a:minorFont>\s*<a:latin typeface="([^"]+)"/);
+    fonte = m ? m[1] : "Calibri";
+  }
+  return fonte;
+}
+// No Word a fonte não é monoespaçada: um espaço é mais estreito que uma letra.
+// Então recalculamos a coluna de cada acorde pela posição real dele em cima da letra.
+function realinhaAcordes(linhas, fonte) {
+  const cv = document.createElement("canvas").getContext("2d");
+  // se a fonte do Word não existir no aparelho, usa uma de largura parecida
+  const parecida = /calibri/i.test(fonte) ? "Carlito, Calibri" : "Arial, Helvetica";
+  const fam = '"' + fonte + '", ' + parecida + ', sans-serif';
+  const larg = (t, bold) => { cv.font = (bold ? "bold " : "") + "20px " + fam; return cv.measureText(t).width; };
+  // largura de um trecho da linha de acordes: acordes em negrito, espaços normais
+  const largAc = t => t.split(/(\s+)/).reduce((w, p) => w + (p ? larg(p, /\S/.test(p)) : 0), 0);
+  const out = linhas.slice();
+  for (let i = 0; i + 1 < out.length; i++) {
+    const ac = out[i], le = out[i + 1];
+    if (!analisaLinha(ac) || !le.trim() || analisaLinha(le)) continue;
+    const pw = [0]; for (let j = 1; j <= le.length; j++) pw.push(larg(le.slice(0, j), false));
+    const esp = larg(" ", false);
+    let nova = "", cur = 0;
+    ac.replace(/\S+/g, (tok, k) => {
+      const x = largAc(ac.slice(0, k));
+      let col;
+      if (x >= pw[le.length]) col = le.length + Math.round((x - pw[le.length]) / esp);
+      else { col = 0; let melhor = Infinity; for (let j = 0; j <= le.length; j++) { const d = Math.abs(pw[j] - x); if (d < melhor) { melhor = d; col = j; } } }
+      if (nova.length) col = Math.max(col, nova.length + 1);
+      nova += " ".repeat(Math.max(0, col - nova.length)) + tok;
+    });
+    out[i] = nova;
+  }
+  return out;
+}
+function xmlParaLinhas(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const linhas = [];
+  [...doc.getElementsByTagNameNS(W, "p")].forEach(par => {
+    let t = "";
+    const anda = no => {
+      for (const c of no.childNodes) {
+        if (c.namespaceURI !== W) { if (c.nodeType === 1) anda(c); continue; }
+        if (c.localName === "t") t += c.textContent;
+        else if (c.localName === "tab") t += "    ";
+        else if (c.localName === "br" || c.localName === "cr") { linhas.push(t); t = ""; }
+        else if (c.localName !== "p") anda(c);
+      }
+    };
+    anda(par); linhas.push(t);
+  });
+  return linhas;
+}
+const tomNormal = (raizTom, menor) => { const i = IDX[raizTom]; return i === undefined ? null : (menor ? TONS_MEN : TONS_MAI)[i]; };
+function capitaliza(t) {
+  if (t !== t.toUpperCase()) return t;
+  return t.toLowerCase().replace(/(^|[\s\-–(])([a-zà-ú])/g, (x, a, b) => a + b.toUpperCase());
+}
+function interpretaCifra(linhasBrutas) {
+  const L = linhasBrutas.map(l => normaliza(l).replace(/\s+$/, ""));
+  while (L.length && !L[0].trim()) L.shift();
+  const ehLinhaAcorde = l => !!analisaLinha(l);
+  const achaTom = t => { const m = t.match(/\btom\s*[:\-–]?\s*([A-G][#b]?)(m)?\b/i); return m ? tomNormal(m[1].toUpperCase() + "", !!m[2]) : null; };
+  const achaCapo = t => { const m = t.match(/capo(?:traste)?\D{0,12}(\d{1,2})/i); return m ? Math.min(11, +m[1]) : null; };
+  let nome = "", artista = "", tom = null, capo = null, i = 0;
+  // cabeçalho: até 4 linhas antes da cifra começar
+  const cab = [];
+  while (i < L.length && cab.length < 4) {
+    const l = L[i];
+    if (!l.trim()) { i++; if (cab.length) break; continue; }
+    // no cabeçalho, título em MAIÚSCULAS não é "parte"; só para em Intro:, [Refrão], REFRÃO...
+    if (ehLinhaAcorde(l) || /:$/.test(l.trim()) || /^\[.*\]$/.test(l.trim()) || PARTES.test(l.trim().replace(/[\[\]:]/g, ""))) break;
+    cab.push(l); i++;
+  }
+  cab.forEach((l, k) => {
+    const t = l.trim();
+    tom = tom || achaTom(t); capo = capo === null ? achaCapo(t) : capo;
+    // linha tipo "G – 156bpm – 6/8": começa com um tom
+    const mTom = t.match(/^([A-G][#b]?)(m)?(?=\s*([–\-|·,]|$|\s+\d))/);
+    if (mTom && !tom) { tom = tomNormal(mTom[1], !!mTom[2]); return; }
+    if (mTom) return;
+    const semTom = t.replace(/\s*[–\-|·]?\s*\btom\b\s*[:\-–]?\s*[A-G][#b]?m?\b.*$/i, "").trim();
+    if (!semTom || /^(tom|capo|bpm)\b/i.test(semTom) || /\b(bpm|capo)\b/i.test(semTom)) return; // linha só de informação
+    if (!nome) nome = capitaliza(semTom);
+    else if (!artista) artista = semTom;
+  });
+  const corpo = L.slice(i);
+  while (corpo.length && !corpo[corpo.length - 1].trim()) corpo.pop();
+  // sem tom no arquivo: usa o primeiro acorde da cifra
+  if (!tom) {
+    for (const l of corpo) {
+      if (!ehLinhaAcorde(l)) continue;
+      const tok = l.trim().split(/\s+/).map(limpa).find(ehAcorde);
+      if (tok) { const m = tok.match(/^([A-G][#b]?)(m(?!aj))?/); tom = tomNormal(m[1], !!m[2]); break; }
+    }
+  }
+  return { nome, artista, tom, capo, cifra: corpo.join("\n") };
+}
+$("arqWord").addEventListener("change", async ev => {
+  const arq = ev.target.files[0]; ev.target.value = "";
+  if (!arq) return;
+  if (arq.size > 5 * 1024 * 1024) return toast("Arquivo grande demais (máximo 5 MB).");
+  try {
+    let linhas;
+    if (/\.txt$/i.test(arq.name) || arq.type === "text/plain") linhas = (await arq.text()).split(/\r?\n/);
+    else {
+      const buf = await arq.arrayBuffer();
+      const docXml = await lerDocx(buf), estilos = await lerDocx(buf, "word/styles.xml"), tema = await lerDocx(buf, "word/theme/theme1.xml");
+      linhas = realinhaAcordes(xmlParaLinhas(docXml).map(l => normaliza(l)), fonteDoWord(docXml, estilos, tema));
+    }
+    const r = interpretaCifra(linhas);
+    if (!r.cifra.trim()) return toast("Não achei a cifra nesse arquivo.");
+    if (r.cifra.length > 30000) return toast("A cifra desse arquivo é grande demais.");
+    // se o arquivo não tiver nome na 1ª linha, usa o nome do arquivo
+    $("mNome").value = (r.nome || arq.name.replace(/\.(docx|txt)$/i, "").replace(/[_]+/g, " ")).slice(0, 120);
+    $("mArtista").value = (r.artista || "").slice(0, 120);
+    if (r.tom) { $("mTom").value = r.tom; preencheCapo(r.capo || 0); }
+    else if (r.capo !== null) preencheCapo(r.capo);
+    $("mCifra").value = r.cifra;
+    toast("Cifra importada! Confere os campos e toca em Salvar. ✅");
+    $("mNome").focus();
+  } catch (e) {
+    toast(/antigo/.test(e.message) ? "Seu navegador é antigo demais pra ler .docx. Tente pelo Chrome atualizado." : "Não consegui ler esse arquivo. Ele é um .docx do Word?");
+  }
+});
+
 let simpManual = false;
 function setSimpManual(v) {
   simpManual = v;
@@ -1088,6 +1256,7 @@ $("btnGerarSimp").onclick = () => {
 function abrirForm(m) {
   editId = m ? m.id : null;
   $("formTitulo").textContent = m ? "Editar cifra" : "Nova cifra";
+  $("importBox").classList.toggle("hide", !!m);
   $("mNome").value = m ? m.nome : ""; $("mArtista").value = m ? m.artista || "" : "";
   preencheTons($("mTom"), m ? m.tom_original : "G");
   preencheCapo(m ? +m.capo || 0 : 0);
