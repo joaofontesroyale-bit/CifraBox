@@ -187,6 +187,12 @@ body.selecionando .rodLista{display:none}
 .selOpts label{margin:0;font-size:12px;color:var(--mute)}
 .selOpts select{margin-top:4px;min-height:42px;font-size:15px}
 .selBar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(15,23,42,.08);padding:10px max(16px,calc(50vw - 364px)) 14px}
+.selBar .soExcluir{display:none}
+.selBar.excluir .soPdf{display:none}
+.selBar.excluir .soExcluir{display:block}
+.card.marcavel.sel.del-mode{border-color:var(--red);background:#fef2f2}
+.card.del-mode.sel .chk{background:var(--red);border-color:var(--red)}
+html[data-tema=escuro] .card.marcavel.sel.del-mode{background:#2a0b0b}
 .sbTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .sbTop b{font-size:15px}
 .sbBtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
@@ -211,7 +217,8 @@ body.selecionando main{padding-bottom:300px}
   <div id="lista" class="list"></div>
   <p class="rodLista"><button class="linkSutil" id="btnGerAbas">Gerenciar abas</button></p>
   <div id="selBar" class="selBar hide">
-    <div class="sbTop"><b id="selN">Toque nas músicas para selecionar</b><span style="display:flex;gap:4px"><button class="btn ghost danger" id="selExcluir">Excluir</button><button class="btn ghost" id="selCancelar">Cancelar</button></span></div>
+    <div class="sbTop"><b id="selN">Toque nas músicas para selecionar</b><button class="btn ghost" id="selCancelar">Cancelar</button></div>
+    <div class="soPdf">
     <div class="opcs">
         <div class="capo">
           <label>Acordes</label>
@@ -242,6 +249,11 @@ body.selecionando main{padding-bottom:300px}
       <button class="btn" id="selImprimir">🖨️ Imprimir</button>
       <button class="btn" id="selBaixar">📄 Baixar PDF</button>
       <button class="btn pri" id="selEnviar">📤 Enviar PDF</button>
+    </div>
+    </div>
+    <div class="soExcluir">
+      <p class="hint" style="margin:6px 0 10px">Marque as cifras que você quer apagar.</p>
+      <button class="btn danger" id="selExcluir" style="width:100%">🗑️ Excluir selecionadas</button>
     </div>
   </div>
 </section>
@@ -1030,7 +1042,7 @@ function render() {
   atualizaSel();
   const el = $("lista"); el.textContent = "";
   lista.forEach(m => {
-    const c = document.createElement("button"); c.className = "card" + (selecionando ? " marcavel" : "") + (sel.includes(m.id) ? " sel" : "");
+    const c = document.createElement("button"); c.className = "card" + (selecionando ? " marcavel" : "") + (sel.includes(m.id) ? " sel" : "") + (selecionando && modoSel === "excluir" ? " del-mode" : "");
     if (selecionando) { const ck = document.createElement("span"); ck.className = "chk"; ck.textContent = sel.includes(m.id) ? "✓" : ""; c.appendChild(ck); }
     const info = document.createElement("span"); info.className = "info";
     const t = document.createElement("div"); t.className = "t"; t.textContent = m.nome;
@@ -1048,7 +1060,7 @@ function render() {
     del.onclick = ev => { ev.stopPropagation(); abreMenuCard(m, del); };
     linha.append(c); if (!selecionando) linha.append(del);
     el.appendChild(linha);
-    if (selecionando && sel.includes(m.id)) el.appendChild(opcoesSel(m));
+    if (selecionando && modoSel === "pdf" && sel.includes(m.id)) el.appendChild(opcoesSel(m));
   });
 }
 $("busca").addEventListener("input", render);
@@ -1827,6 +1839,7 @@ function abreMenuCard(m, botao) {
   item("Editar", () => abrirForm(m));
   item("Selecionar várias", () => { setSelecionando(true); sel = [m.id]; render(); });
   item("Excluir", () => excluir(m), true);
+  item("Excluir várias", () => { setSelecionando(true, "excluir"); sel = [m.id]; render(); }, true);
   mn.classList.remove("hide");
   const r = botao.getBoundingClientRect();
   mn.style.top = (window.scrollY + r.bottom + 6) + "px";
@@ -1850,7 +1863,11 @@ $("selExcluir").onclick = async () => {
   } catch (e) { toast(erroAmigavel(e)); }
 };
 
-function setSelecionando(v) {
+// modo de seleção: "pdf" (imprimir/enviar várias) ou "excluir" (apagar várias)
+let modoSel = "pdf";
+function setSelecionando(v, modo) {
+  modoSel = modo || "pdf";
+  $("selBar").classList.toggle("excluir", modoSel === "excluir");
   selecionando = v; sel = [];
   document.body.classList.toggle("selecionando", v);
   $("selBar").classList.toggle("hide", !v);
@@ -1858,6 +1875,7 @@ function setSelecionando(v) {
   render();
 }
 function atualizaSel() {
+  if (modoSel === "excluir") { $("selN").textContent = sel.length ? (sel.length === 1 ? "1 cifra pra excluir" : sel.length + " cifras pra excluir") : "Toque nas cifras pra excluir"; return; }
   $("selN").textContent = sel.length ? (sel.length === 1 ? "1 cifra selecionada" : sel.length + " cifras selecionadas") : "Toque nas cifras para selecionar";
 }
 // Escolher tom e capo de cada música selecionada
