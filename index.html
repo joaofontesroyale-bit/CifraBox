@@ -291,6 +291,37 @@ Exemplo de letra aqui"></textarea>
 
 <!-- ===== VISUALIZAR ===== -->
 <style>
+/* Leitura limpa */
+.lTopo{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.icoBtn{flex:none;width:40px;height:40px;border-radius:10px;border:0;background:none;font-size:20px;cursor:pointer;color:var(--ink)}
+.icoBtn:hover{background:var(--sky)}
+.lTit{flex:1}
+.lTit h1{font-size:clamp(20px,5vw,26px);margin:0;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lTit p{margin:0;font-size:13px;color:var(--mute)}
+.lTit p:empty{display:none}
+.pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.pill{display:inline-flex;align-items:center;gap:6px;margin:0;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--sky);color:var(--blue);font-size:13px;font-weight:700;cursor:pointer}
+.pill b{font:700 14px var(--mono)}
+.pill i{font-style:normal;font-size:11px;opacity:.8}
+.dd{position:relative}
+.ddMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:9;min-width:190px;max-height:320px;overflow:auto;padding:6px;border-radius:16px;background:var(--bg);border:1px solid var(--line);box-shadow:0 12px 32px -12px rgba(15,23,42,.4)}
+.ddMenu button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:38px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--ink);font:700 14px var(--mono);cursor:pointer;text-align:left}
+.ddMenu button:hover{background:var(--sky)}
+.ddMenu button small{font:600 12px Figtree,system-ui,sans-serif;color:var(--mute)}
+.ddMenu button.on{background:var(--blue);color:#fff}
+.ddMenu button.on small{color:#dbeafe}
+.tomInfo{font-size:12px;color:var(--mute)}
+#vVer .sheet{padding-bottom:110px}
+.barra{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:8;display:flex;gap:2px;padding:5px;border-radius:999px;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 24px -10px rgba(15,23,42,.35);max-width:calc(100% - 24px)}
+.barra button{min-width:44px;height:40px;padding:0 10px;border:0;border-radius:999px;background:none;font-weight:700;font-size:14px;cursor:pointer;color:var(--ink);white-space:nowrap}
+.barra button:hover{background:var(--sky)}
+.barra .dest{color:var(--blue)}
+.barra button[aria-expanded=true]{background:var(--sky);color:var(--blue)}
+.painel{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:8;width:min(440px,calc(100% - 24px));padding:12px 16px 14px;border-radius:18px;background:var(--bg);border:1px solid var(--line);box-shadow:0 12px 32px -12px rgba(15,23,42,.4)}
+html[data-tema=escuro] .barra,html[data-tema=escuro] .painel{background:#26262b}
+html[data-tema=escuro] .pill{background:#1a2540}
+html[data-tema=escuro] .ddMenu{background:#26262b}
+html[data-tema=escuro] .pill{color:#93c5fd}
 .vhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 #vNome{font-size:clamp(24px,5.5vw,32px);margin:0}
 #vInfo:empty{display:none}
@@ -328,23 +359,26 @@ details.mais .opcs{margin-top:2px}
 .cl .rot{font-size:1em}
 </style>
 <section id="vVer" class="hide">
-  <button class="btn ghost" id="verVoltar" style="padding-left:0">← Minhas cifras</button>
-  <div class="vhead">
-    <div><h1 id="vNome"></h1><p class="sub" style="margin:2px 0 0" id="vInfo"></p></div>
+  <div class="lTopo">
+    <button class="icoBtn" id="verVoltar" aria-label="Voltar para minhas cifras">←</button>
+    <div class="lTit"><h1 id="vNome"></h1><p id="vInfo"></p></div>
     <button class="editar" id="btnEditar">Editar</button>
   </div>
-  <div class="toolbar">
-    <div class="tl">
-      <label class="mini">Tom <select id="tomSel" aria-label="Tom"></select></label>
-      <label class="mini">Capo <select id="capoSel" aria-label="Capotraste"></select></label>
-      <div class="acoes">
-        <button class="btn" id="btnPDF">PDF</button>
-        <button class="btn pri" id="btnImprimir">Imprimir</button>
-      </div>
+  <div class="pills">
+    <div class="dd">
+      <button type="button" class="pill" id="tomBtn" aria-haspopup="listbox" aria-expanded="false"><span>Tom</span><b id="tomVal"></b><i aria-hidden="true">▾</i></button>
+      <div class="ddMenu hide" id="tomMenu" role="listbox" aria-label="Escolher tom"></div>
     </div>
-    <p class="tomInfo" id="vTomTxt"></p>
-    <details class="mais">
-      <summary>Mais opções</summary>
+    <div class="dd">
+      <button type="button" class="pill" id="capoBtn" aria-haspopup="listbox" aria-expanded="false"><span>Capo</span><b id="capoVal"></b><i aria-hidden="true">▾</i></button>
+      <div class="ddMenu hide" id="capoMenu" role="listbox" aria-label="Escolher casa do capotraste"></div>
+    </div>
+    <span class="tomInfo" id="vTomTxt"></span>
+  </div>
+  <pre class="sheet" id="sheet"></pre>
+
+  <!-- painel de opções (abre pelo ⋯ da barra) -->
+  <div class="painel hide" id="painelMais" role="dialog" aria-label="Mais opções">
     <div class="opcs">
         <div class="capo">
           <label>Acordes</label>
@@ -370,14 +404,21 @@ details.mais .opcs{margin-top:2px}
           </div>
         </div>
       </div>
-      <div class="miniBtns">
-        <button class="btn" id="fsMenos" aria-label="Diminuir letra">A−</button>
-        <button class="btn" id="fsMais" aria-label="Aumentar letra">A+</button>
-        <button class="btn danger" id="btnApagar">Excluir cifra</button>
-      </div>
-    </details>
+    <div class="miniBtns">
+      <button class="btn" id="btnImprimir">🖨️ Imprimir</button>
+      <button class="btn danger" id="btnApagar">Excluir cifra</button>
+    </div>
   </div>
-  <pre class="sheet" id="sheet"></pre>
+
+  <!-- barra flutuante -->
+  <div class="barra" role="toolbar" aria-label="Controles da cifra">
+    <button id="tomMenos" aria-label="Meio tom abaixo">− ½</button>
+    <button id="tomMais" aria-label="Meio tom acima">+ ½</button>
+    <button id="fsMenos" aria-label="Diminuir letra">A−</button>
+    <button id="fsMais" aria-label="Aumentar letra">A+</button>
+    <button id="btnPDF" class="dest">PDF</button>
+    <button id="btnMais" aria-label="Mais opções" aria-expanded="false">⋯</button>
+  </div>
 </section>
 
 </main>
@@ -1035,28 +1076,36 @@ function abrirVer(id) {
   atual = musicas.find(m => m.id === id);
   if (!atual) { mostra("vLista"); render(); return; }
   const e = escolhaDe(atual); tomAtual = e.tom; capo = e.capo;
+  painel(false); fechaMenus();
   $("vNome").textContent = atual.nome;
   $("vInfo").textContent = [atual.artista, atual.categoria].filter(Boolean).join(" · ");
   mostra("vVer"); desenhaVer();
 }
 function desenhaVer() {
   const tons = ehMenor(atual.tom_original) ? TONS_MEN : TONS_MAI;
-  const ts = $("tomSel"); ts.textContent = "";
-  tons.forEach(t => { const o = document.createElement("option"); o.value = t; o.textContent = t + (t === atual.tom_original ? " (original)" : ""); ts.appendChild(o); });
-  ts.value = tomAtual;
-  // capotraste
+  // menu do tom
+  const opc = (menu, texto, dica, marcado, acao) => {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", marcado); if (marcado) b.className = "on";
+    const t = document.createElement("span"); t.textContent = texto; b.appendChild(t);
+    if (dica) { const sm = document.createElement("small"); sm.textContent = dica; b.appendChild(sm); }
+    b.onclick = () => { fechaMenus(); acao(); };
+    menu.appendChild(b);
+  };
+  const tm = $("tomMenu"); tm.textContent = "";
+  tons.forEach(t => opc(tm, t, t === atual.tom_original ? "original" : "", t === tomAtual, () => { tomAtual = t; desenhaVer(); }));
+  $("tomVal").textContent = tomAtual;
+  // menu do capo: cada casa mostra a forma (o tom dos acordes que você toca)
   escolhas[atual.id] = { tom: tomAtual, capo };
-  const cs = $("capoSel"); cs.textContent = "";
-  for (let i = 0; i < 12; i++) { const o = document.createElement("option"); o.value = i; o.textContent = i ? i + "ª (forma " + formaCom(i) + ")" : "Sem capo"; cs.appendChild(o); }
-  cs.value = capo;
+  const cm = $("capoMenu"); cm.textContent = "";
+  for (let i = 0; i < 12; i++) opc(cm, i ? i + "ª casa" : "Sem capo", (i ? "forma " : "tom ") + formaCom(i), i === capo, () => { capo = i; desenhaVer(); });
+  $("capoVal").textContent = capo ? capo + "ª" : "sem";
   const c = calc();
-  // uma linha discreta com o resumo
-  const info = [textoOriginal(atual)];
-  if (capo) info.push("tocando na forma de " + c.forma + ", soa em " + tomAtual);
-  $("vTomTxt").textContent = info.join(" · ");
+  // resumo curto ao lado das etiquetas
+  $("vTomTxt").textContent = capo ? "forma " + c.forma : "";
   $("sheet").style.setProperty("--fs", fs + "px");
   desenhaCifra($("sheet"), linhasDe(atual, c.s, c.bemol));
-  if (simples) $("vTomTxt").textContent += temSimpManual(atual) ? " · simplificada (sua versão)" : " · simplificada automática";
+  if (simples) $("vTomTxt").textContent += ($("vTomTxt").textContent ? " · " : "") + (temSimpManual(atual) ? "simplificada (sua)" : "simplificada");
 }
 // Forma (desenho dos acordes) que você toca com o capo na casa "n" para soar no tom atual
 function formaPara(m, tom, n) {
@@ -1072,8 +1121,38 @@ function calcPara(m, tom, cp) {
 const formaCom = n => formaPara(atual, tomAtual, n);
 const calc = () => calcPara(atual, tomAtual, capo);
 const escolhaDe = m => escolhas[m.id] || { tom: m.tom_original, capo: +m.capo || 0 };
-$("capoSel").onchange = () => { capo = +$("capoSel").value; desenhaVer(); };
-$("tomSel").onchange = () => { tomAtual = $("tomSel").value; desenhaVer(); };
+// abrir/fechar os menus de Tom e Capo
+function fechaMenus() {
+  ["tom", "capo"].forEach(k => { $(k + "Menu").classList.add("hide"); $(k + "Btn").setAttribute("aria-expanded", "false"); });
+}
+["tom", "capo"].forEach(k => {
+  $(k + "Btn").onclick = ev => {
+    ev.stopPropagation();
+    const abrir = $(k + "Menu").classList.contains("hide");
+    fechaMenus(); painel(false);
+    if (abrir) {
+      $(k + "Menu").classList.remove("hide"); $(k + "Btn").setAttribute("aria-expanded", "true");
+      const on = $(k + "Menu").querySelector(".on"); if (on) { on.scrollIntoView({ block: "nearest" }); on.focus(); }
+    }
+  };
+});
+document.addEventListener("click", ev => { if (!ev.target.closest(".dd")) fechaMenus(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") { fechaMenus(); painel(false); } });
+// − ½ / + ½ tom pela barra
+function passoTom(d) {
+  const tons = ehMenor(atual.tom_original) ? TONS_MEN : TONS_MAI;
+  tomAtual = tons[(IDX[raiz(tomAtual)] + d + 12) % 12]; desenhaVer();
+}
+$("tomMenos").onclick = () => passoTom(-1);
+$("tomMais").onclick = () => passoTom(1);
+function painel(abrir) {
+  $("painelMais").classList.toggle("hide", !abrir);
+  $("btnMais").setAttribute("aria-expanded", abrir);
+}
+$("btnMais").onclick = () => painel($("painelMais").classList.contains("hide"));
+document.addEventListener("click", ev => {
+  if (!$("painelMais").classList.contains("hide") && !ev.target.closest("#painelMais,#btnMais")) painel(false);
+});
 $("fsMenos").onclick = () => { fs = Math.max(11, fs - 1); $("sheet").style.setProperty("--fs", fs + "px"); };
 $("fsMais").onclick = () => { fs = Math.min(24, fs + 1); $("sheet").style.setProperty("--fs", fs + "px"); };
 $("verVoltar").onclick = () => { mostra("vLista"); render(); };
