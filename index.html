@@ -316,6 +316,27 @@ Exemplo de letra aqui"></textarea>
 .barra button{min-width:44px;height:40px;padding:0 10px;border:0;border-radius:999px;background:none;font-weight:700;font-size:14px;cursor:pointer;color:var(--ink);white-space:nowrap}
 .barra button:hover{background:var(--sky)}
 .barra .dest{color:var(--blue)}
+.barra .rolar{color:var(--blue);display:grid;place-items:center}
+.barra .pausa{display:none;min-width:118px;background:var(--blue);color:#fff;font-size:15px}
+.barra .pausa:hover{background:var(--blue2)}
+.barra.sessao .pausa{display:block}
+.barra.sessao .tomBtn{display:none}
+.barra.sessao:not(.rolando) .pausa{background:var(--sky);color:var(--blue)}
+.linhaMenu{display:flex;align-items:center;gap:14px;width:100%;padding:10px 4px 12px;margin-bottom:4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:16px;cursor:pointer;text-align:left}
+.linhaMenu .seta{margin-left:auto;font-size:22px;color:var(--mute);line-height:1}
+.rolIco{display:grid;place-items:center;color:var(--ink)}
+.rolTopo{display:flex;align-items:center;gap:10px}
+.rolTopo b{font-size:16px;margin-right:auto}
+.rolTopo .btn{min-height:40px;padding:0 16px;font-size:14px}
+.velBox{display:flex;align-items:center;gap:10px;margin-top:14px}
+.velBox input{flex:1;min-height:0;padding:0;border:0;background:none;accent-color:var(--blue);height:28px}
+.velBox input:focus{outline:none}
+.velBox input:focus-visible{outline:2px solid #93c5fd;outline-offset:4px;border-radius:8px}
+html[data-tema=escuro] .velBox input{background:none}
+.velBtn{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);font-size:20px;font-weight:700;cursor:pointer}
+.velBtn:hover{background:var(--sky)}
+.velLeg{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin-top:4px;padding:0 50px}
+.velLeg b{font-size:14px;color:var(--blue)}
 .barra button[aria-expanded=true]{background:var(--sky);color:var(--blue)}
 .painel{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:8;width:min(440px,calc(100% - 24px));padding:12px 16px 14px;border-radius:18px;background:var(--bg);border:1px solid var(--line);box-shadow:0 12px 32px -12px rgba(15,23,42,.4)}
 html[data-tema=escuro] .barra,html[data-tema=escuro] .painel{background:#26262b}
@@ -379,6 +400,7 @@ details.mais .opcs{margin-top:2px}
 
   <!-- painel de opções (abre pelo ⋯ da barra) -->
   <div class="painel hide" id="painelMais" role="dialog" aria-label="Mais opções">
+    <button type="button" class="linhaMenu" id="abreRol"><span class="rolIco"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6"/><path d="m8.5 8.5 3.5 3.5 3.5-3.5"/><path d="m8.5 12.5 3.5 3.5 3.5-3.5"/></svg></span><span>Rolagem</span><span class="seta" aria-hidden="true">›</span></button>
     <div class="opcs">
         <div class="capo">
           <label>Acordes</label>
@@ -410,10 +432,27 @@ details.mais .opcs{margin-top:2px}
     </div>
   </div>
 
+  <!-- painel da rolagem automática -->
+  <div class="painel hide" id="painelRol" role="dialog" aria-label="Rolagem automática">
+    <div class="rolTopo">
+      <span class="rolIco"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6"/><path d="m8.5 8.5 3.5 3.5 3.5-3.5"/><path d="m8.5 12.5 3.5 3.5 3.5-3.5"/></svg></span><b>Rolagem</b>
+      <button type="button" class="btn pri" id="rolPlay">▶ Começar</button>
+    </div>
+    <div class="velBox">
+      <button type="button" class="velBtn" id="velMenos" aria-label="Mais devagar">−</button>
+      <input type="range" id="velRange" min="1" max="20" step="1" value="8" aria-label="Velocidade da rolagem">
+      <button type="button" class="velBtn" id="velMais" aria-label="Mais rápido">+</button>
+    </div>
+    <div class="velLeg"><span>Devagar</span><b id="velTxt">Médio · 8</b><span>Rápido</span></div>
+    <p class="hint" style="margin:8px 0 0">Pra pausar: o botão grande <b>Pausar</b> na barra, um toque na cifra ou a barra de espaço.</p>
+  </div>
+
   <!-- barra flutuante -->
   <div class="barra" role="toolbar" aria-label="Controles da cifra">
-    <button id="tomMenos" aria-label="Meio tom abaixo">− ½</button>
-    <button id="tomMais" aria-label="Meio tom acima">+ ½</button>
+    <button id="btnRolar" class="rolar" aria-label="Rolagem automática" aria-expanded="false" title="Rolagem automática"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6"/><path d="m8.5 8.5 3.5 3.5 3.5-3.5"/><path d="m8.5 12.5 3.5 3.5 3.5-3.5"/></svg></button>
+    <button id="btnPausa" class="pausa" aria-label="Pausar rolagem">❚❚ Pausar</button>
+    <button id="tomMenos" class="tomBtn" aria-label="Meio tom abaixo">− ½</button>
+    <button id="tomMais" class="tomBtn" aria-label="Meio tom acima">+ ½</button>
     <button id="fsMenos" aria-label="Diminuir letra">A−</button>
     <button id="fsMais" aria-label="Aumentar letra">A+</button>
     <button id="btnPDF" class="dest">PDF</button>
@@ -425,7 +464,7 @@ details.mais .opcs{margin-top:2px}
 
 <!-- ===== AVISOS E CONFIRMAÇÃO ===== -->
 <style>
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);transition:.25s;z-index:20;text-align:center}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);transition:.25s;z-index:20;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #modalAbas{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:16px;z-index:30}
 #modalAbas .box{background:#fff;border-radius:18px;padding:22px;max-width:380px;width:100%;max-height:80vh;overflow:auto}
@@ -715,6 +754,7 @@ const db = {
 let tt;
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 3200); }
 function mostra(v) {
+  if (v !== "vVer" && typeof encerraRolagem === "function") encerraRolagem();
   ["vAuth", "vLista", "vForm", "vVer"].forEach(x => $(x).classList.toggle("hide", x !== v));
   window.scrollTo(0, 0);
 }
@@ -1076,7 +1116,7 @@ function abrirVer(id) {
   atual = musicas.find(m => m.id === id);
   if (!atual) { mostra("vLista"); render(); return; }
   const e = escolhaDe(atual); tomAtual = e.tom; capo = e.capo;
-  painel(false); fechaMenus();
+  painel(false); fechaMenus(); painelRol(false); encerraRolagem();
   $("vNome").textContent = atual.nome;
   $("vInfo").textContent = [atual.artista, atual.categoria].filter(Boolean).join(" · ");
   mostra("vVer"); desenhaVer();
@@ -1145,7 +1185,74 @@ function passoTom(d) {
 }
 $("tomMenos").onclick = () => passoTom(-1);
 $("tomMais").onclick = () => passoTom(1);
+// ---------- Rolagem automática ----------
+// velocidade de 1 a 20, crescendo aos poucos: 1 ≈ 5 px/s (bem lento), 20 ≈ 85 px/s (rápido)
+let rolando = false, vel = 8, rafRol = 0, tRol = 0, acumRol = 0, travaTela = null;
+const pxPorSeg = () => 5 * Math.pow(1.16, vel - 1);
+function mostraVel() {
+  const nome = vel <= 6 ? "Devagar" : vel <= 13 ? "Médio" : "Rápido";
+  $("velTxt").textContent = nome + " · " + vel; $("velRange").value = vel;
+}
+function setVel(v) { vel = Math.max(1, Math.min(20, v)); mostraVel(); }
+function passoRolagem(t) {
+  if (!rolando) return;
+  const dt = tRol ? Math.min(0.1, (t - tRol) / 1000) : 0; tRol = t;
+  acumRol += pxPorSeg() * dt;
+  const px = Math.floor(acumRol);
+  if (px >= 1) { window.scrollBy(0, px); acumRol -= px; }
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) { paraRolagem(); toast("Fim da música 🎶"); return; }
+  rafRol = requestAnimationFrame(passoRolagem);
+}
+// depois que a rolagem começa, a barra mostra um botão grande de Pausar/Continuar
+function atualizaPausa() {
+  document.querySelector(".barra").classList.toggle("rolando", rolando);
+  $("btnPausa").textContent = rolando ? "❚❚ Pausar" : "▶ Continuar";
+  $("btnPausa").setAttribute("aria-label", rolando ? "Pausar rolagem" : "Continuar rolagem");
+  $("rolPlay").textContent = rolando ? "❚❚ Pausar" : "▶ Começar";
+}
+async function comecaRolagem() {
+  rolando = true; tRol = 0; acumRol = 0;
+  document.querySelector(".barra").classList.add("sessao");
+  atualizaPausa();
+  // mantém a tela do celular acesa enquanto rola
+  try { if ("wakeLock" in navigator) travaTela = await navigator.wakeLock.request("screen"); } catch (e) {}
+  rafRol = requestAnimationFrame(passoRolagem);
+}
+function paraRolagem() {
+  if (!rolando) return;
+  rolando = false; cancelAnimationFrame(rafRol);
+  atualizaPausa();
+  try { if (travaTela) travaTela.release(); } catch (e) {} travaTela = null;
+}
+// encerra o modo rolagem (ao trocar de música ou sair): a barra volta ao normal
+function encerraRolagem() { paraRolagem(); document.querySelector(".barra").classList.remove("sessao"); }
+$("btnPausa").onclick = ev => { ev.stopPropagation(); rolando ? paraRolagem() : comecaRolagem(); };
+// barra de espaço (ou pedal Bluetooth que manda espaço) pausa e continua
+document.addEventListener("keydown", ev => {
+  if (ev.code !== "Space" || $("vVer").classList.contains("hide")) return;
+  if (ev.target.closest("input,textarea,select,button")) return;
+  if (!document.querySelector(".barra").classList.contains("sessao")) return;
+  ev.preventDefault(); rolando ? paraRolagem() : comecaRolagem();
+});
+function painelRol(abrir) {
+  $("painelRol").classList.toggle("hide", !abrir);
+  $("btnRolar").setAttribute("aria-expanded", abrir);
+  if (abrir) { mostraVel(); painel(false); fechaMenus(); }
+}
+$("btnRolar").onclick = ev => { ev.stopPropagation(); painelRol($("painelRol").classList.contains("hide")); };
+$("abreRol").onclick = ev => { ev.stopPropagation(); painelRol(true); };
+$("rolPlay").onclick = () => { if (rolando) paraRolagem(); else { comecaRolagem(); painelRol(false); } };
+$("velMenos").onclick = () => setVel(vel - 1);
+$("velMais").onclick = () => setVel(vel + 1);
+$("velRange").oninput = () => setVel(+$("velRange").value);
+// tocar na cifra pausa a rolagem
+$("sheet").addEventListener("click", () => { if (rolando) { paraRolagem(); toast("Rolagem pausada"); } });
+document.addEventListener("click", ev => {
+  if (!$("painelRol").classList.contains("hide") && !ev.target.closest("#painelRol,#btnRolar,#abreRol")) painelRol(false);
+});
+
 function painel(abrir) {
+  if (abrir) { $("painelRol").classList.add("hide"); $("btnRolar").setAttribute("aria-expanded", "false"); }
   $("painelMais").classList.toggle("hide", !abrir);
   $("btnMais").setAttribute("aria-expanded", abrir);
 }
