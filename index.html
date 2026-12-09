@@ -382,7 +382,6 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
 .folhaImp .cl{height:1.55em}
 .folhaImp .g,.folhaImp .estrofe{display:block;break-inside:avoid;page-break-inside:avoid}
 .folhaImp .ch{font-weight:700;color:var(--chc,#1d4ed8);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.folhaImp .pm.centro{width:fit-content;max-width:100%;margin:0 auto}
 .folhaImp .cols{display:flex;gap:8mm}
 .folhaImp .colu{flex:1 1 0;min-width:0}
 .folhaImp .colu+.colu{border-left:1px solid #e2e8f0;padding-left:4mm;margin-left:-4mm}
@@ -1028,7 +1027,7 @@ function desenhaImpressao(el, m, s, bemol) {
 }
 // Monta a área de impressão com uma ou várias músicas (cada uma começa numa página nova)
 // Imprimir: mede a música numa "folha" escondida.
-// Cabe numa folha → 1 coluna, centralizada. Não cabe e escolheu 2 colunas → enche a 1ª coluna
+// Cabe numa folha → 1 coluna, alinhada à esquerda. Não cabe e escolheu 2 colunas → enche a 1ª coluna
 // até o fim da folha, depois a 2ª, depois a próxima folha. Estrofes nunca são cortadas no meio.
 const MM = 96 / 25.4, LARG_MM = 182, ALT_MM = 264, GAP_MM = 8;
 function medidor() {
@@ -1056,7 +1055,6 @@ function imprimir(itens) {
     const cabeUma = med.scrollHeight <= PAG;
     if (cabeUma || colunas === 1) {
       sec.style.setProperty("--pfs", fs1 + "pt");
-      if (cabeUma) sec.classList.add("centro");
       const pre = document.createElement("pre"); desenhaImpressao(pre, m, c.s, c.bemol);
       sec.append(...cabecalhoImp(m, tom, cp), pre);
       pa.appendChild(sec); return;
@@ -1183,18 +1181,10 @@ function montaPDF(itens) {
     if (colunas === 2 && !cabeUma) { L = medidas(2); grupos = montaGrupos(linhas, L); }
     const { pt, lh, cw, colW } = L;
 
-    // 2) se for uma folha só em 1 coluna, centraliza o bloco (título + cifra) na folha
-    let x0 = M;
+    // 2) tudo alinhado à esquerda, na margem da folha
+    const x0 = M;
     doc.setFont("helvetica", "bold"); doc.setFontSize(17);
     const titulo = doc.splitTextToSize(m.nome, W - 2 * M)[0];
-    if (L.n === 1 && cabeUma) {
-      const maxChars = Math.max(1, ...grupos.flat().map(chs => chs.map(o => o.ch).join("").replace(/\s+$/, "").length));
-      doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-      const larg = Math.max(maxChars * cw, doc.getTextWidth([m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  ")));
-      doc.setFont("helvetica", "bold"); doc.setFontSize(17);
-      const largT = Math.max(larg, doc.getTextWidth(titulo));
-      x0 = Math.max(M, (W - largT) / 2);
-    }
     // cabeçalho: nome grande; artista e tom discretos
     doc.setTextColor(15, 23, 42);
     doc.text(titulo, x0, M + 5);
