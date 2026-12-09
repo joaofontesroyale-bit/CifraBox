@@ -105,6 +105,8 @@ textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px
 .tabs button{min-height:40px;border:0;border-radius:9px;background:none;font-weight:600;cursor:pointer;color:var(--mute)}
 .tabs button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(15,23,42,.1)}
 .auth form .btn{width:100%;margin-top:18px}
+.esqueci{text-align:center;margin:10px 0 0}
+.esqueci .linkSutil{opacity:1}
 </style>
 <section id="vAuth" class="auth hide">
   <div class="logoG" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#1d4ed8"/><path d="M12 22.5a3 3 0 1 1-2-2.83V9.5l11-2.5v12.5a3 3 0 1 1-2-2.83V11.2l-7 1.6v9.7z" fill="#fff"/></svg></div>
@@ -121,6 +123,27 @@ textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px
     <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" required>
     <button class="btn pri" id="btnAuth" type="submit">Entrar</button>
     <div id="authMsg" class="msg hide" role="alert"></div>
+    <p class="esqueci" id="esqueciBox"><button type="button" class="linkSutil" id="btnEsqueci">Esqueci minha senha</button></p>
+  </form>
+  <form id="fRec" class="hide" novalidate>
+    <h2 style="font-size:22px;margin:6px 0 4px">Trocar a senha</h2>
+    <div id="rec1">
+      <p class="sub" style="margin:0 0 4px">Digite o e-mail da sua conta. Vamos mandar um código pra ele.</p>
+      <label for="recEmail">E-mail</label>
+      <input id="recEmail" type="email" autocomplete="email" placeholder="voce@email.com">
+      <button class="btn pri" id="btnRecEnviar" type="button" style="width:100%;margin-top:16px">Enviar código</button>
+    </div>
+    <div id="rec2" class="hide">
+      <p class="sub" style="margin:0 0 4px" id="recTxt"></p>
+      <label for="recCodigo">Código</label>
+      <input id="recCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Código do e-mail">
+      <label for="recSenha">Nova senha</label>
+      <input id="recSenha" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres">
+      <button class="btn pri" id="btnRecTrocar" type="button" style="width:100%;margin-top:16px">Trocar senha</button>
+      <p class="esqueci"><button type="button" class="linkSutil" id="btnRecReenviar">Reenviar código</button></p>
+    </div>
+    <div id="recMsg" class="msg hide" role="alert"></div>
+    <p class="esqueci"><button type="button" class="linkSutil" id="btnRecVoltar">← Voltar para entrar</button></p>
   </form>
 </section>
 
@@ -199,6 +222,7 @@ body.selecionando main{padding-bottom:300px}
           <div class="seg" role="group" aria-label="Colunas na folha">
             <button type="button" data-col="1" class="on">1 coluna</button>
             <button type="button" data-col="2">2 colunas</button>
+            <button type="button" data-col="fit" title="Tudo numa folha só: diminui a letra e usa 2 colunas se precisar">1 folha</button>
           </div>
         </div>
         <div class="capo">
@@ -282,7 +306,7 @@ details.mais summary{font-size:13px;color:var(--mute);cursor:pointer;padding:6px
 details.mais .opcs{margin-top:2px}
 .miniBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .miniBtns .btn{min-height:34px;padding:0 12px;font-size:13px;border-radius:9px}
-.seg{display:inline-grid;grid-template-columns:1fr 1fr;background:#f1f5f9;border-radius:12px;padding:4px}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#f1f5f9;border-radius:12px;padding:4px}
 .seg button{min-height:34px;padding:0 12px;border:0;border-radius:9px;background:none;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
 .bol{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 .seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(15,23,42,.1)}
@@ -332,6 +356,7 @@ details.mais .opcs{margin-top:2px}
           <div class="seg" role="group" aria-label="Colunas na folha">
             <button type="button" data-col="1" class="on">1 coluna</button>
             <button type="button" data-col="2">2 colunas</button>
+            <button type="button" data-col="fit" title="Tudo numa folha só: diminui a letra e usa 2 colunas se precisar">1 folha</button>
           </div>
         </div>
         <div class="capo">
@@ -678,8 +703,67 @@ function setModo(criar) {
   $("senha").autocomplete = criar ? "new-password" : "current-password";
   $("senha").placeholder = criar ? "Mínimo de 8 caracteres" : "Sua senha";
   $("authMsg").classList.add("hide");
+  $("esqueciBox").classList.toggle("hide", criar);
 }
 $("tabEntrar").onclick = () => setModo(false);
+
+// ---------- Esqueci minha senha: código por e-mail ----------
+let trocandoSenha = false;
+function recMsg(t, ok) { const el = $("recMsg"); el.textContent = t; el.className = "msg " + (ok ? "ok" : "err"); }
+function abreRec(v) {
+  $("fAuth").classList.toggle("hide", v); document.querySelector(".tabs").classList.toggle("hide", v);
+  $("fRec").classList.toggle("hide", !v);
+  $("rec1").classList.remove("hide"); $("rec2").classList.add("hide"); $("recMsg").classList.add("hide");
+  if (v) { $("recEmail").value = $("email").value.trim(); $("recCodigo").value = ""; $("recSenha").value = ""; $("recEmail").focus(); }
+}
+$("btnEsqueci").onclick = () => abreRec(true);
+$("btnRecVoltar").onclick = () => abreRec(false);
+async function enviarCodigo() {
+  const email = $("recEmail").value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return recMsg("Digite um e-mail válido.");
+  if (demo) return recMsg("No modo demonstração não dá pra enviar e-mail. Isso funciona no site publicado.");
+  const b = $("btnRecEnviar"); b.disabled = true; b.textContent = "Enviando...";
+  try {
+    const { error } = await sb.auth.resetPasswordForEmail(email);
+    if (error) throw error;
+    $("rec1").classList.add("hide"); $("rec2").classList.remove("hide");
+    // a mesma mensagem pra qualquer e-mail: ninguém descobre quem tem conta
+    $("recTxt").textContent = "Se " + email + " tiver uma conta, chegou um código nele. Olhe também o spam.";
+    $("recMsg").classList.add("hide"); $("recCodigo").focus();
+  } catch (e) {
+    const m = (e.message || "").toLowerCase();
+    recMsg(m.includes("rate") || m.includes("seconds") ? "Muitos pedidos seguidos. Espere alguns minutos e tente de novo."
+      : m.includes("not authorized") ? "Esse e-mail ainda não pode receber mensagens do app. Fale com quem administra o CifraBox."
+      : erroAmigavel(e));
+  } finally { b.disabled = false; b.textContent = "Enviar código"; }
+}
+$("btnRecEnviar").onclick = enviarCodigo;
+$("btnRecReenviar").onclick = () => { $("rec2").classList.add("hide"); $("rec1").classList.remove("hide"); enviarCodigo(); };
+$("btnRecTrocar").onclick = async () => {
+  const email = $("recEmail").value.trim(), codigo = $("recCodigo").value.replace(/\s/g, ""), nova = $("recSenha").value;
+  if (!/^\d{6,10}$/.test(codigo)) return recMsg("Digite o código que chegou no e-mail (só os números).");
+  if (nova.length < 8) return recMsg("A nova senha precisa ter pelo menos 8 caracteres.");
+  const b = $("btnRecTrocar"); b.disabled = true; b.textContent = "Trocando...";
+  trocandoSenha = true;
+  try {
+    const { data, error } = await sb.auth.verifyOtp({ email, token: codigo, type: "recovery" });
+    if (error) throw Object.assign(error, { codigo: true });
+    const r = await sb.auth.updateUser({ password: nova });
+    if (r.error) throw r.error;
+    trocandoSenha = false;
+    abreRec(false);
+    toast("Senha trocada! 🔒");
+    entrou((r.data && r.data.user) || data.user);
+  } catch (e) {
+    trocandoSenha = false;
+    if (e.codigo) { recMsg("Código errado ou vencido. Confira ou peça um novo."); }
+    else {
+      await sb.auth.signOut().catch(() => {});
+      const m = (e.message || "").toLowerCase();
+      recMsg(m.includes("different from the old") || m.includes("same") ? "A nova senha precisa ser diferente da antiga." : erroAmigavel(e));
+    }
+  } finally { b.disabled = false; b.textContent = "Trocar senha"; }
+};
 $("tabCriar").onclick = () => setModo(true);
 
 function authMsg(t, ok) { const el = $("authMsg"); el.textContent = t; el.className = "msg " + (ok ? "ok" : "err"); }
@@ -1003,7 +1087,7 @@ function marca(attr, val) { document.querySelectorAll("[data-" + attr + "]").for
 function setColunas(n) { colunas = n; marca("col", n); }
 function setCor(preto) { corPreta = preto; marca("cor", preto ? "preto" : "azul"); document.documentElement.dataset.cor = preto ? "preto" : "azul"; document.documentElement.style.setProperty("--chc", preto ? "#0f172a" : "#1d4ed8"); }
 function setSimples(v) { simples = v; marca("simp", v ? 1 : 0); if (atual && !$("vVer").classList.contains("hide")) desenhaVer(); }
-document.querySelectorAll("[data-col]").forEach(b => b.onclick = () => setColunas(+b.dataset.col));
+document.querySelectorAll("[data-col]").forEach(b => b.onclick = () => setColunas(b.dataset.col === "fit" ? "fit" : +b.dataset.col));
 document.querySelectorAll("[data-cor]").forEach(b => b.onclick = () => setCor(b.dataset.cor === "preto"));
 document.querySelectorAll("[data-simp]").forEach(b => b.onclick = () => setSimples(b.dataset.simp === "1"));
 
@@ -1059,46 +1143,56 @@ function imprimir(itens) {
       sec.append(...cabecalhoImp(m, tom, cp), pre);
       pa.appendChild(sec); return;
     }
-    // 2) 2 colunas: mede cabeçalho e cada estrofe na largura de uma coluna
-    sec.style.setProperty("--pfs", fs2 + "pt");
-    med.textContent = ""; med.style.setProperty("--pfs", fs2 + "pt");
-    const cab = cabecalhoImp(m, tom, cp);
-    const cabBox = document.createElement("div"); cabBox.append(...cab); med.appendChild(cabBox);
-    const hCab = cabBox.offsetHeight;
+    // 2) 2 colunas. No modo "1 folha", diminui a letra até tudo caber numa folha só.
     const colW = (LARG_MM - GAP_MM) / 2;
-    const col = document.createElement("div"); col.className = "colu"; col.style.width = colW + "mm"; col.style.flex = "none";
-    med.appendChild(col);
-    const pre2 = document.createElement("pre"); desenhaImpressao(pre2, m, c.s, c.bemol);
-    const blocos = [];
-    [...pre2.children].forEach(est => {
-      col.appendChild(est);
-      // estrofe maior que uma coluna inteira: divide pelos pares acorde + letra
-      if (est.offsetHeight > PAG - hCab) [...est.children].forEach(g => { const e = document.createElement("span"); e.className = "estrofe"; e.appendChild(g); col.appendChild(e); blocos.push(e); });
-      else blocos.push(est);
-    });
-    const alturas = blocos.map(b => b.offsetHeight);
-    // 3) empacota: coluna 1 até o fim da folha, coluna 2, nova folha...
-    let pag, cols, ci = 0, usado = 0, livre = PAG - hCab;
-    const novaPag = primeira => {
-      pag = document.createElement("div"); pag.className = "pag";
-      if (primeira) pag.appendChild(cabBox);
-      const box = document.createElement("div"); box.className = "cols";
-      cols = [document.createElement("div"), document.createElement("div")];
-      cols.forEach(cc => { cc.className = "colu"; box.appendChild(cc); });
-      pag.appendChild(box); sec.appendChild(pag);
-      ci = 0; usado = 0;
+    const montaBlocos = ptAtual => {
+      med.textContent = ""; med.style.setProperty("--pfs", ptAtual + "pt");
+      const cabBox = document.createElement("div"); cabBox.append(...cabecalhoImp(m, tom, cp)); med.appendChild(cabBox);
+      const hCab = cabBox.offsetHeight;
+      const col = document.createElement("div"); col.className = "colu"; col.style.width = colW + "mm"; col.style.flex = "none";
+      med.appendChild(col);
+      const pre2 = document.createElement("pre"); desenhaImpressao(pre2, m, c.s, c.bemol);
+      const blocos = [];
+      [...pre2.children].forEach(est => {
+        col.appendChild(est);
+        // estrofe maior que uma coluna inteira: divide pelos pares acorde + letra
+        if (est.offsetHeight > PAG - hCab) [...est.children].forEach(g => { const e = document.createElement("span"); e.className = "estrofe"; e.appendChild(g); col.appendChild(e); blocos.push(e); });
+        else blocos.push(est);
+      });
+      return { cabBox, hCab, blocos, alturas: blocos.map(b => b.offsetHeight) };
     };
-    novaPag(true);
-    blocos.forEach((b, i) => {
-      const h = alturas[i];
-      const branco = !b.textContent.replace(/ /g, " ").trim();
-      if (usado + h > livre && usado > 0) {
-        ci++; usado = 0;
-        if (ci > 1) { novaPag(false); livre = PAG; }
+    // empacota: coluna 1 até o fim da folha, depois coluna 2, depois nova folha
+    const empacota = ({ hCab, blocos, alturas }, onde) => {
+      let folha = 0, ci = 0, usado = 0, livre = PAG - hCab;
+      blocos.forEach((b, i) => {
+        const h = alturas[i];
+        const branco = !b.textContent.replace(/ /g, " ").trim();
+        if (usado + h > livre && usado > 0) { ci++; usado = 0; if (ci > 1) { folha++; ci = 0; livre = PAG; } }
+        if (branco && usado === 0) return; // não começa coluna com linha em branco
+        if (onde) onde(folha, ci, b);
+        usado += h;
+      });
+      return folha + 1;
+    };
+    let ptUsado = fs2, medida = montaBlocos(fs2);
+    if (colunas === "fit") {
+      while (empacota(medida) > 1 && ptUsado > 4) { ptUsado -= 0.5; medida = montaBlocos(ptUsado); }
+    }
+    sec.style.setProperty("--pfs", ptUsado + "pt");
+    const pags = [];
+    const pegaPag = i => {
+      while (pags.length <= i) {
+        const pag = document.createElement("div"); pag.className = "pag";
+        if (!pags.length) pag.appendChild(medida.cabBox);
+        const box = document.createElement("div"); box.className = "cols";
+        const cols = [document.createElement("div"), document.createElement("div")];
+        cols.forEach(cc => { cc.className = "colu"; box.appendChild(cc); });
+        pag.appendChild(box); sec.appendChild(pag); pags.push(cols);
       }
-      if (branco && usado === 0) return; // não começa coluna com linha em branco
-      cols[ci].appendChild(b); usado += h;
-    });
+      return pags[i];
+    };
+    pegaPag(0);
+    empacota(medida, (folha, ci, b) => pegaPag(folha)[ci].appendChild(b));
     pa.appendChild(sec);
   });
   medidor();
@@ -1145,8 +1239,8 @@ function montaPDF(itens) {
   }
   const M = 14, W = 210, H = 297, GAP = 8;
   // medidas de cada layout: 1 coluna (letra normal) ou 2 colunas (letra um pouco menor)
-  const medidas = n => {
-    const pt = n === 2 ? 8.5 : 11, lh = pt * 0.3528 * 1.4, cw = pt * 0.3528 * 0.6;
+  const medidas = (n, ptFixo) => {
+    const pt = ptFixo || (n === 2 ? 8.5 : 11), lh = pt * 0.3528 * 1.4, cw = pt * 0.3528 * 0.6;
     const colW = (W - 2 * M - (n - 1) * GAP) / n;
     return { n, pt, lh, cw, colW, maxC: Math.max(20, Math.floor(colW / cw)) };
   };
@@ -1171,37 +1265,18 @@ function montaPDF(itens) {
   const alturaTotal = (grupos, L) => grupos.reduce((t, g) => t + g.length * L.lh, 0);
   const TOPO1 = M + 17, UTIL1 = H - M - TOPO1;
 
-  itens.forEach(({ m, tom, capo: cp }, idx) => {
-    if (idx) doc.addPage();
-    const c = calcPara(m, tom, cp);
-    const linhas = linhasDe(m, c.s, c.bemol);
-    // 1) tenta em 1 coluna. 2 colunas só entram se a música NÃO couber numa folha
-    let L = medidas(1), grupos = montaGrupos(linhas, L);
-    const cabeUma = alturaTotal(grupos, L) <= UTIL1;
-    if (colunas === 2 && !cabeUma) { L = medidas(2); grupos = montaGrupos(linhas, L); }
-    const { pt, lh, cw, colW } = L;
-
-    // 2) tudo alinhado à esquerda, na margem da folha
-    const x0 = M;
-    doc.setFont("helvetica", "bold"); doc.setFontSize(17);
-    const titulo = doc.splitTextToSize(m.nome, W - 2 * M)[0];
-    // cabeçalho: nome grande; artista e tom discretos
-    doc.setTextColor(15, 23, 42);
-    doc.text(titulo, x0, M + 5);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
-    doc.text([m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  "), x0, M + 10.5);
-
-    // 3) escreve: enche a coluna 1 até o fim da folha, depois a coluna 2, depois nova folha
-    let col = 0, topo = TOPO1, y = TOPO1;
-    const lim = H - M;
-    const linhaDiv = () => { if (L.n === 2) { doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.2); doc.line(W / 2, topo - 2, W / 2, H - M); } };
+  // Percorre a música em colunas/folhas. Com desenhar=false só conta quantas folhas usaria.
+  const percorre = (grupos, L, x0, desenhar) => {
+    const lim = H - M, { pt, lh, cw, colW } = L;
+    let col = 0, topo = TOPO1, y = TOPO1, folhas = 1;
+    const linhaDiv = () => { if (desenhar && L.n === 2) { doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.2); doc.line(W / 2, topo - 2, W / 2, H - M); } };
     const proxima = () => {
       col++;
-      if (col >= L.n) { doc.addPage(); col = 0; topo = M; linhaDiv(); }
+      if (col >= L.n) { folhas++; if (desenhar) doc.addPage(); col = 0; topo = M; linhaDiv(); }
       y = topo;
     };
     linhaDiv();
-    doc.setFontSize(pt);
+    if (desenhar) doc.setFontSize(pt);
     const alturaEstrofe = i => { let h = 0; for (let j = i; j < grupos.length && !vaziaG(grupos[j]); j++) h += grupos[j].length * lh; return h; };
     grupos.forEach((g, gi) => {
       // estrofe que não cabe no que sobrou da coluna vai inteira para a próxima (se couber numa coluna)
@@ -1213,6 +1288,7 @@ function montaPDF(itens) {
       if (y + g.length * lh > lim && y > topo) proxima();
       g.forEach(chars => {
         if (y + lh > lim) proxima();
+        if (!desenhar) { y += lh; return; }
         let x = x0 + col * (colW + GAP), buf = "", a = null;
         const sai = () => {
           if (!buf) return;
@@ -1232,6 +1308,31 @@ function montaPDF(itens) {
         sai(); y += lh;
       });
     });
+    return folhas;
+  };
+
+  itens.forEach(({ m, tom, capo: cp }, idx) => {
+    if (idx) doc.addPage();
+    const c = calcPara(m, tom, cp);
+    const linhas = linhasDe(m, c.s, c.bemol);
+    // 1 coluna se couber numa folha. Senão: "2 colunas" usa 2 colunas;
+    // "1 folha" usa 2 colunas e vai diminuindo a letra até caber tudo numa folha só.
+    let L = medidas(1), grupos = montaGrupos(linhas, L);
+    const cabeUma = alturaTotal(grupos, L) <= UTIL1;
+    if (!cabeUma && colunas === 2) { L = medidas(2); grupos = montaGrupos(linhas, L); }
+    if (!cabeUma && colunas === "fit") {
+      for (let pt = 8.5; pt >= 4; pt -= 0.25) {
+        L = medidas(2, pt); grupos = montaGrupos(linhas, L);
+        if (percorre(grupos, L, M, false) === 1) break;
+      }
+    }
+    // cabeçalho: nome grande; artista e tom discretos (alinhado à esquerda)
+    const x0 = M;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(15, 23, 42);
+    doc.text(doc.splitTextToSize(m.nome, W - 2 * M)[0], x0, M + 5);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
+    doc.text([m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  "), x0, M + 10.5);
+    percorre(grupos, L, x0, true);
   });
   // rodapé
   const n = doc.getNumberOfPages();
@@ -1342,6 +1443,7 @@ async function iniciar() {
     const { data } = await sb.auth.getSession();
     if (data.session) entrou(data.session.user); else mostra("vAuth");
     sb.auth.onAuthStateChange((evento, sessao) => {
+      if (trocandoSenha || evento === "PASSWORD_RECOVERY") return; // durante a troca de senha, só entra depois de salvar a nova
       if (sessao && sessao.user && (!user || user.id !== sessao.user.id)) entrou(sessao.user);
       else if (!sessao && user) saiu();
     });
