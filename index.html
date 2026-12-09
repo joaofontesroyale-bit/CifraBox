@@ -137,20 +137,20 @@ textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px
 .chip.nova{color:var(--blue);border-style:dashed;border-color:#93c5fd}
 .abaInfo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 12px;font-size:14px;color:var(--mute)}
 .abaInfo .btn{min-height:36px;padding:0 12px;font-size:14px}
-.list{display:grid;gap:10px}
+.list{display:grid;gap:6px}
 .rodLista{text-align:center;margin:28px 0 0}
 .linkSutil{background:none;border:0;padding:8px;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer;opacity:.7}
 body.selecionando .rodLista{display:none}
 .crow{display:flex;gap:8px;align-items:stretch}
-.del{flex:none;width:48px;border:1px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;font-size:18px;transition:border-color .15s,background .15s}
+.del{flex:none;width:42px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-size:15px;transition:border-color .15s,background .15s}
 .del:hover{border-color:#fecaca;background:#fef2f2}
-.card{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border:1px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;transition:border-color .15s,transform .15s}
+.card{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;transition:border-color .15s,transform .15s}
 .card:hover{border-color:#93c5fd;transform:translateY(-1px)}
 .key{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--sky);color:var(--blue);font-weight:800;font-size:18px;font-family:var(--mono)}
-.card .t{font-weight:700;font-size:17px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .a{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .t{font-weight:700;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .a{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .info{flex:1}
-.tag{flex:none;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#f1f5f9;color:#334155}
+.tag{flex:none;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:#f1f5f9;color:#334155}
 .state{text-align:center;padding:40px 16px;border:1px dashed #cbd5e1;border-radius:16px;color:var(--mute)}
 .state b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
 .state .btn{margin-top:14px}
@@ -174,7 +174,7 @@ body.selecionando main{padding-bottom:300px}
   <div class="top">
     <div><h1>Minhas cifras</h1><p class="sub" style="margin:0" id="contagem"></p></div>
     <button class="btn" id="btnSel">☑️ Selecionar</button>
-    <button class="btn pri" id="btnNova">+ Nova música</button>
+    <button class="btn pri" id="btnNova">+ Nova cifra</button>
   </div>
   <div class="search">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -227,7 +227,7 @@ body.selecionando main{padding-bottom:300px}
 </style>
 <section id="vForm" class="hide">
   <button class="btn ghost" id="formVoltar" style="padding-left:0">← Voltar</button>
-  <h2 id="formTitulo">Nova música</h2>
+  <h2 id="formTitulo">Nova cifra</h2>
   <form id="fMusica" novalidate>
     <label for="mNome">Nome da música</label>
     <input id="mNome" maxlength="120" placeholder="Ex.: Grande é o Senhor" required>
@@ -258,7 +258,7 @@ Exemplo de letra aqui"></textarea>
       <button type="button" class="btn" id="btnGerarSimp" style="margin-top:8px">✨ Preencher a partir da cifra</button>
     </div>
     <div class="actions">
-      <button class="btn pri" id="btnSalvar" type="submit">Salvar música</button>
+      <button class="btn pri" id="btnSalvar" type="submit">Salvar cifra</button>
     </div>
     <div id="formMsg" class="msg err hide" role="alert"></div>
   </form>
@@ -266,35 +266,33 @@ Exemplo de letra aqui"></textarea>
 
 <!-- ===== VISUALIZAR ===== -->
 <style>
-.vhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
-.toolbar{background:#fff;padding:12px 0;border-bottom:1px solid var(--line);margin:14px 0 16px}
-.toolbar .lbl{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:8px;display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap}
-.toolbar .lbl span:first-child{white-space:nowrap}
-#vTomTxt{color:var(--blue)}
-.keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-.keys button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:#fff;font-family:var(--mono);font-weight:700;font-size:14px;cursor:pointer;position:relative}
-.keys button.orig::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#93c5fd}
-.keys button.on{background:var(--blue);border-color:var(--blue);color:#fff}
-.capo{display:flex;align-items:center;gap:10px;margin-top:10px}
-.capo label{margin:0;font-size:13px;color:var(--mute);flex:none}
-.capo select{width:auto;min-width:140px;min-height:42px}
-.capoRes{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--sky);border:1px solid #bfdbfe}
-.capoRes>div{flex:1}
-.capoRes small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
-.capoRes b{font-family:var(--mono);font-size:22px;color:var(--blue)}
-.capoRes>span{color:var(--blue);font-weight:800;font-size:20px}
+.vhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+#vNome{font-size:clamp(24px,5.5vw,32px);margin:0}
+#vInfo:empty{display:none}
+.editar{flex:none;background:none;border:0;color:var(--mute);font-size:14px;padding:8px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.toolbar{padding:10px 0 8px;border-bottom:1px solid var(--line);margin:10px 0 14px}
+.tl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mini{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:600;color:var(--mute)}
+.mini select{width:auto;min-height:38px;padding:6px 8px;font-size:15px;font-family:var(--mono);font-weight:700;border-radius:10px}
+.acoes{margin-left:auto;display:flex;gap:6px}
+.acoes .btn{min-height:38px;padding:0 12px;font-size:14px;border-radius:10px}
+.tomInfo{margin:6px 0 0;font-size:13px;color:var(--mute)}
+details.mais{margin-top:4px}
+details.mais summary{font-size:13px;color:var(--mute);cursor:pointer;padding:6px 0;list-style-position:inside}
+details.mais .opcs{margin-top:2px}
+.miniBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.miniBtns .btn{min-height:34px;padding:0 12px;font-size:13px;border-radius:9px}
 .seg{display:inline-grid;grid-template-columns:1fr 1fr;background:#f1f5f9;border-radius:12px;padding:4px}
-.seg button{min-height:36px;padding:0 14px;border:0;border-radius:9px;background:none;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
+.seg button{min-height:34px;padding:0 12px;border:0;border-radius:9px;background:none;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
 .bol{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 .seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(15,23,42,.1)}
 .opcs{display:flex;flex-wrap:wrap;column-gap:18px}
 .opcs .capo label{min-width:52px}
-.dicas{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.capo{display:flex;align-items:center;gap:10px;margin-top:8px}
+.capo label{margin:0;font-size:13px;color:var(--mute);flex:none}
+.dicas{display:flex;gap:2px 12px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--mute)}
 .dicas:empty{display:none}
-.dicas .chip{min-height:34px;font-size:13px;color:var(--blue);border-color:#bfdbfe;background:var(--sky)}
-.vbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.vbtns .btn{min-height:42px;padding:0 14px}
-.vbtns .pri{margin-left:auto}
+.dicas button{background:none;border:0;padding:2px 0;color:var(--blue);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .sheet{font-family:var(--mono);font-size:var(--fs,15px);line-height:1.5;white-space:pre;overflow-x:auto;margin:0;padding:4px 0 20px}
 .sheet .ch{color:var(--chc,var(--blue));font-weight:700}
 .ln{display:block;min-height:1.5em}
@@ -302,57 +300,54 @@ Exemplo de letra aqui"></textarea>
 .cl>span{position:absolute;top:0;white-space:pre}
 .cl .ch{font-size:1.15em;font-weight:700;line-height:1.4}
 .cl .rot{font-size:1em}
-@media(min-width:620px){.keys{grid-template-columns:repeat(12,minmax(0,1fr))}}
 </style>
 <section id="vVer" class="hide">
   <button class="btn ghost" id="verVoltar" style="padding-left:0">← Minhas cifras</button>
   <div class="vhead">
-    <div><h1 id="vNome"></h1><p class="sub" style="margin:0" id="vInfo"></p></div>
+    <div><h1 id="vNome"></h1><p class="sub" style="margin:2px 0 0" id="vInfo"></p></div>
+    <button class="editar" id="btnEditar">Editar</button>
   </div>
   <div class="toolbar">
-    <div class="lbl"><span>Escolha o tom</span><span id="vTomTxt"></span></div>
-    <div class="keys" id="keys"></div>
-    <div class="capo">
-      <label for="capoSel">Capotraste</label>
-      <select id="capoSel"></select>
+    <div class="tl">
+      <label class="mini">Tom <select id="tomSel" aria-label="Tom"></select></label>
+      <label class="mini">Capo <select id="capoSel" aria-label="Capotraste"></select></label>
+      <div class="acoes">
+        <button class="btn" id="btnPDF">PDF</button>
+        <button class="btn pri" id="btnImprimir">Imprimir</button>
+      </div>
     </div>
-    <div class="capoRes hide" id="capoRes">
-      <div><small>Você toca na forma de</small><b id="crForma"></b></div>
-      <span aria-hidden="true">→</span>
-      <div><small>Com o capo na <span id="crCasa"></span>, soa em</small><b id="crTom"></b></div>
-    </div>
-    <div class="dicas" id="capoDicas"></div>
+    <p class="tomInfo" id="vTomTxt"></p>
+    <details class="mais">
+      <summary>Mais opções</summary>
     <div class="opcs">
-      <div class="capo">
-        <label>Acordes</label>
-        <div class="seg" role="group" aria-label="Tipo de cifra">
-          <button type="button" data-simp="0" class="on">Normal</button>
-          <button type="button" data-simp="1">Simplificada</button>
+        <div class="capo">
+          <label>Acordes</label>
+          <div class="seg" role="group" aria-label="Tipo de cifra">
+            <button type="button" data-simp="0" class="on">Normal</button>
+            <button type="button" data-simp="1">Simplificada</button>
+          </div>
+        </div>
+        <div class="capo">
+          <label>Folha</label>
+          <div class="seg" role="group" aria-label="Colunas na folha">
+            <button type="button" data-col="1" class="on">1 coluna</button>
+            <button type="button" data-col="2">2 colunas</button>
+          </div>
+        </div>
+        <div class="capo">
+          <label>Cor</label>
+          <div class="seg" role="group" aria-label="Cor dos acordes">
+            <button type="button" data-cor="azul" class="on"><span class="bol" style="background:#1d4ed8"></span>Azul</button>
+            <button type="button" data-cor="preto"><span class="bol" style="background:#0f172a"></span>Preto</button>
+          </div>
         </div>
       </div>
-      <div class="capo">
-        <label>Folha</label>
-        <div class="seg" role="group" aria-label="Colunas na folha">
-          <button type="button" data-col="1" class="on">1 coluna</button>
-          <button type="button" data-col="2">2 colunas</button>
-        </div>
+      <div class="miniBtns">
+        <button class="btn" id="fsMenos" aria-label="Diminuir letra">A−</button>
+        <button class="btn" id="fsMais" aria-label="Aumentar letra">A+</button>
+        <button class="btn danger" id="btnApagar">Excluir cifra</button>
       </div>
-      <div class="capo">
-        <label>Cor</label>
-        <div class="seg" role="group" aria-label="Cor dos acordes">
-          <button type="button" data-cor="azul" class="on"><span class="bol" style="background:#1d4ed8"></span>Azul</button>
-          <button type="button" data-cor="preto"><span class="bol" style="background:#0f172a"></span>Preto</button>
-        </div>
-      </div>
-    </div>
-    <div class="vbtns">
-      <button class="btn" id="fsMenos" aria-label="Diminuir letra">A−</button>
-      <button class="btn" id="fsMais" aria-label="Aumentar letra">A+</button>
-      <button class="btn" id="btnEditar">Editar</button>
-      <button class="btn danger" id="btnApagar">🗑️ Excluir</button>
-      <button class="btn" id="btnPDF">📄 Salvar PDF</button>
-      <button class="btn pri" id="btnImprimir">🖨️ Imprimir</button>
-    </div>
+    </details>
   </div>
   <pre class="sheet" id="sheet"></pre>
 </section>
@@ -378,21 +373,27 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
 #modal p{margin:0 0 18px;color:var(--mute)}
 #modal .actions{margin-top:0;justify-content:flex-end}
 #printArea{display:none}
+/* Folha impressa. As mesmas regras servem para medir a folha escondida antes de imprimir. */
+.folhaImp{color:#0f172a;background:#fff}
+.folhaImp h1{font-size:18pt;line-height:1.1;margin:0 0 4pt;font-family:Figtree,system-ui,sans-serif}
+.folhaImp .ptom{font-size:9pt;color:#64748b;margin:0 0 14pt;font-family:Figtree,system-ui,sans-serif}
+.folhaImp pre,.folhaImp .colu{font-family:var(--mono);font-size:var(--pfs,11pt);line-height:1.4;white-space:pre-wrap;margin:0}
+.folhaImp .ln{display:block;min-height:1.4em}
+.folhaImp .cl{height:1.55em}
+.folhaImp .g,.folhaImp .estrofe{display:block;break-inside:avoid;page-break-inside:avoid}
+.folhaImp .ch{font-weight:700;color:var(--chc,#1d4ed8);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.folhaImp .pm.centro{width:fit-content;max-width:100%;margin:0 auto}
+.folhaImp .cols{display:flex;gap:8mm}
+.folhaImp .colu{flex:1 1 0;min-width:0}
+.folhaImp .colu+.colu{border-left:1px solid #e2e8f0;padding-left:4mm;margin-left:-4mm}
+.folhaImp .pag+.pag{break-before:page;page-break-before:always}
+#medidor{position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none}
 @media print{
   html,body{background:#fff!important;color:#0f172a!important}
   @page{margin:14mm}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block}
-  #printArea h1{font-size:18pt;line-height:1.1;margin:0 0 4pt}
-  #printArea .ptom{font-size:9pt;color:#64748b;margin:0 0 14pt}
-  #printArea pre{font-family:var(--mono);font-size:var(--pfs,11pt);line-height:1.4;white-space:pre-wrap;margin:0}
-  #printArea pre .ln{display:block;min-height:1.4em}
-  #printArea pre .cl{height:1.55em}
-  #printArea pre .g,#printArea pre .estrofe{display:block;break-inside:avoid;page-break-inside:avoid}
   #printArea .pm+.pm{break-before:page;page-break-before:always}
-  #printArea.duas pre{column-count:2;column-gap:10mm;column-rule:1px solid #e2e8f0}
-  #printArea .ch{font-weight:700;color:var(--chc,#1d4ed8);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #printArea .rod{margin-top:16pt;font-size:8pt;color:#94a3b8}
 }
 </style>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -424,7 +425,7 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
     <div class="actions" style="margin-top:16px"><button type="button" class="btn" id="gaFechar">Fechar</button></div>
   </div>
 </div>
-<div id="printArea"></div>
+<div id="printArea" class="folhaImp"></div>
 
 <!-- Bibliotecas com versão fixa e verificação de integridade: se o arquivo do CDN for alterado, o navegador bloqueia -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -830,20 +831,19 @@ function render() {
     .filter(m => filtroCat === "Todas" || (filtroCat === "Sem aba" ? !m.categoria : m.categoria === filtroCat))
     .filter(m => !q || (m.nome + " " + (m.artista || "")).toLowerCase().includes(q))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  $("contagem").textContent = musicas.length === 1 ? "1 música salva" : musicas.length + " músicas salvas";
-  if (!musicas.length) return estado("empty", "Nenhuma música ainda", "Cole sua primeira cifra e ela fica guardada aqui.", "+ Nova música", () => abrirForm());
+  $("contagem").textContent = musicas.length === 1 ? "1 cifra salva" : musicas.length + " cifras salvas";
+  if (!musicas.length) return estado("empty", "Nenhuma cifra ainda", "Cole sua primeira cifra e ela fica guardada aqui.", "+ Nova cifra", () => abrirForm());
   if (!lista.length) return estado("empty", "Nada encontrado", q ? "Tente buscar com outras palavras." : "Ainda não tem música nessa aba.");
   atualizaSel();
   const el = $("lista"); el.textContent = "";
   lista.forEach(m => {
     const c = document.createElement("button"); c.className = "card" + (selecionando ? " marcavel" : "") + (sel.includes(m.id) ? " sel" : "");
     if (selecionando) { const ck = document.createElement("span"); ck.className = "chk"; ck.textContent = sel.includes(m.id) ? "✓" : ""; c.appendChild(ck); }
-    const k = document.createElement("span"); k.className = "key"; k.textContent = m.tom_original;
     const info = document.createElement("span"); info.className = "info";
     const t = document.createElement("div"); t.className = "t"; t.textContent = m.nome;
-    const a = document.createElement("div"); a.className = "a"; a.textContent = m.artista || "Sem artista";
-    info.append(t, a);
-    c.append(k, info);
+    info.append(t);
+    if (m.artista) { const a = document.createElement("div"); a.className = "a"; a.textContent = m.artista; info.append(a); }
+    c.append(info);
     if (m.categoria) { const g = document.createElement("span"); g.className = "tag"; g.textContent = m.categoria; c.appendChild(g); }
     c.onclick = () => {
       if (!selecionando) return abrirVer(m.id);
@@ -908,7 +908,7 @@ $("btnGerarSimp").onclick = () => {
 };
 function abrirForm(m) {
   editId = m ? m.id : null;
-  $("formTitulo").textContent = m ? "Editar música" : "Nova música";
+  $("formTitulo").textContent = m ? "Editar cifra" : "Nova cifra";
   $("mNome").value = m ? m.nome : ""; $("mArtista").value = m ? m.artista || "" : "";
   preencheTons($("mTom"), m ? m.tom_original : "G");
   preencheCapo(m ? +m.capo || 0 : 0);
@@ -938,10 +938,10 @@ $("fMusica").addEventListener("submit", async ev => {
     if (dados.categoria) await garanteAba(dados.categoria);
     const salvo = await db.salvar(dados, editId);
     if (!demo) { const i = musicas.findIndex(x => x.id === salvo.id); if (i >= 0) musicas[i] = salvo; else musicas.push(salvo); }
-    toast(editId ? "Música atualizada! ✅" : "Música salva! 🎸");
+    toast(editId ? "Cifra atualizada! ✅" : "Cifra salva! 🎸");
     abrirVer(salvo.id);
   } catch (e) { fm.textContent = erroAmigavel(e); fm.classList.remove("hide"); }
-  finally { b.disabled = false; b.textContent = "Salvar música"; }
+  finally { b.disabled = false; b.textContent = "Salvar cifra"; }
 });
 
 // ---------- Visualizar e transpor ----------
@@ -950,42 +950,28 @@ function abrirVer(id) {
   if (!atual) { mostra("vLista"); render(); return; }
   const e = escolhaDe(atual); tomAtual = e.tom; capo = e.capo;
   $("vNome").textContent = atual.nome;
-  $("vInfo").textContent = [atual.artista, atual.categoria].filter(Boolean).join(" · ") || "Sem artista";
+  $("vInfo").textContent = [atual.artista, atual.categoria].filter(Boolean).join(" · ");
   mostra("vVer"); desenhaVer();
 }
 function desenhaVer() {
   const tons = ehMenor(atual.tom_original) ? TONS_MEN : TONS_MAI;
-  const k = $("keys"); k.textContent = "";
-  tons.forEach(t => {
-    const b = document.createElement("button");
-    b.textContent = t;
-    b.className = (t === tomAtual ? "on " : "") + (t === atual.tom_original ? "orig" : "");
-    b.title = t === atual.tom_original ? "Tom original" : "Mudar para " + t;
-    b.onclick = () => { tomAtual = t; desenhaVer(); };
-    k.appendChild(b);
-  });
+  const ts = $("tomSel"); ts.textContent = "";
+  tons.forEach(t => { const o = document.createElement("option"); o.value = t; o.textContent = t + (t === atual.tom_original ? " (original)" : ""); ts.appendChild(o); });
+  ts.value = tomAtual;
   // capotraste
   escolhas[atual.id] = { tom: tomAtual, capo };
   const cs = $("capoSel"); cs.textContent = "";
-  for (let i = 0; i < 12; i++) { const o = document.createElement("option"); o.value = i; o.textContent = i ? i + "ª casa (forma de " + formaCom(i) + ")" : "Sem capo"; cs.appendChild(o); }
+  for (let i = 0; i < 12; i++) { const o = document.createElement("option"); o.value = i; o.textContent = i ? i + "ª (forma " + formaCom(i) + ")" : "Sem capo"; cs.appendChild(o); }
   cs.value = capo;
   const c = calc();
-  $("capoRes").classList.toggle("hide", !capo);
-  $("crForma").textContent = c.forma; $("crCasa").textContent = capo + "ª casa"; $("crTom").textContent = tomAtual;
-  const base = tomAtual === atual.tom_original ? textoOriginal(atual) : textoOriginal(atual) + " → agora " + tomAtual;
-  $("vTomTxt").textContent = capo ? "Tom " + tomAtual + " · capo na " + capo + "ª casa · forma de " + c.forma : base;
-  // sugestões de formas fáceis
-  const d = $("capoDicas"); d.textContent = "";
-  if (capo) { const b = document.createElement("button"); b.className = "chip"; b.textContent = "Tirar capo"; b.onclick = () => { capo = 0; desenhaVer(); }; d.appendChild(b); }
-  for (let i = 1; i <= 7; i++) {
-    const f = formaCom(i);
-    if (i !== capo && FACEIS.has(f)) { const b = document.createElement("button"); b.className = "chip"; b.textContent = "Forma de " + f + " · capo " + i; b.onclick = () => { capo = i; desenhaVer(); }; d.appendChild(b); }
-  }
+  // uma linha discreta com o resumo
+  const info = [textoOriginal(atual)];
+  if (capo) info.push("tocando na forma de " + c.forma + ", soa em " + tomAtual);
+  $("vTomTxt").textContent = info.join(" · ");
   $("sheet").style.setProperty("--fs", fs + "px");
   desenhaCifra($("sheet"), linhasDe(atual, c.s, c.bemol));
   if (simples) $("vTomTxt").textContent += temSimpManual(atual) ? " · simplificada (sua versão)" : " · simplificada automática";
 }
-const FACEIS = new Set(["C", "D", "E", "G", "A", "Am", "Em", "Dm"]);
 // Forma (desenho dos acordes) que você toca com o capo na casa "n" para soar no tom atual
 function formaPara(m, tom, n) {
   const tons = ehMenor(m.tom_original) ? TONS_MEN : TONS_MAI;
@@ -1001,6 +987,7 @@ const formaCom = n => formaPara(atual, tomAtual, n);
 const calc = () => calcPara(atual, tomAtual, capo);
 const escolhaDe = m => escolhas[m.id] || { tom: m.tom_original, capo: +m.capo || 0 };
 $("capoSel").onchange = () => { capo = +$("capoSel").value; desenhaVer(); };
+$("tomSel").onchange = () => { tomAtual = $("tomSel").value; desenhaVer(); };
 $("fsMenos").onclick = () => { fs = Math.max(11, fs - 1); $("sheet").style.setProperty("--fs", fs + "px"); };
 $("fsMais").onclick = () => { fs = Math.min(24, fs + 1); $("sheet").style.setProperty("--fs", fs + "px"); };
 $("verVoltar").onclick = () => { mostra("vLista"); render(); };
@@ -1040,20 +1027,83 @@ function desenhaImpressao(el, m, s, bemol) {
   }
 }
 // Monta a área de impressão com uma ou várias músicas (cada uma começa numa página nova)
+// Imprimir: mede a música numa "folha" escondida.
+// Cabe numa folha → 1 coluna, centralizada. Não cabe e escolheu 2 colunas → enche a 1ª coluna
+// até o fim da folha, depois a 2ª, depois a próxima folha. Estrofes nunca são cortadas no meio.
+const MM = 96 / 25.4, LARG_MM = 182, ALT_MM = 264, GAP_MM = 8;
+function medidor() {
+  let d = $("medidor");
+  if (!d) { d = document.createElement("div"); d.id = "medidor"; d.className = "folhaImp"; document.body.appendChild(d); }
+  d.textContent = ""; return d;
+}
+function cabecalhoImp(m, tom, cp) {
+  const h = document.createElement("h1"); h.textContent = m.nome;
+  const t = document.createElement("p"); t.className = "ptom"; t.textContent = [m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  ");
+  return [h, t];
+}
 function imprimir(itens) {
   const pa = $("printArea"); pa.textContent = "";
-  pa.classList.toggle("duas", colunas === 2);
-  pa.style.setProperty("--pfs", (colunas === 2 ? Math.max(8, Math.round(fs * 0.6)) : Math.round(fs * 0.75)) + "pt");
+  const PAG = ALT_MM * MM;
+  const fs1 = Math.round(fs * 0.75), fs2 = Math.max(8, Math.round(fs * 0.6));
   itens.forEach(({ m, tom, capo: cp }) => {
-    const sec = document.createElement("section"); sec.className = "pm";
-    const h = document.createElement("h1"); h.textContent = m.nome;
-    const t = document.createElement("p"); t.className = "ptom"; t.textContent = [m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  ");
-    const pre = document.createElement("pre");
     const c = calcPara(m, tom, cp);
-    desenhaImpressao(pre, m, c.s, c.bemol);
-    sec.append(h, t, pre); pa.appendChild(sec);
+    const sec = document.createElement("section"); sec.className = "pm";
+    // 1) mede em 1 coluna
+    const med = medidor();
+    med.style.width = LARG_MM + "mm"; med.style.setProperty("--pfs", fs1 + "pt");
+    const pre1 = document.createElement("pre"); desenhaImpressao(pre1, m, c.s, c.bemol);
+    med.append(...cabecalhoImp(m, tom, cp), pre1);
+    const cabeUma = med.scrollHeight <= PAG;
+    if (cabeUma || colunas === 1) {
+      sec.style.setProperty("--pfs", fs1 + "pt");
+      if (cabeUma) sec.classList.add("centro");
+      const pre = document.createElement("pre"); desenhaImpressao(pre, m, c.s, c.bemol);
+      sec.append(...cabecalhoImp(m, tom, cp), pre);
+      pa.appendChild(sec); return;
+    }
+    // 2) 2 colunas: mede cabeçalho e cada estrofe na largura de uma coluna
+    sec.style.setProperty("--pfs", fs2 + "pt");
+    med.textContent = ""; med.style.setProperty("--pfs", fs2 + "pt");
+    const cab = cabecalhoImp(m, tom, cp);
+    const cabBox = document.createElement("div"); cabBox.append(...cab); med.appendChild(cabBox);
+    const hCab = cabBox.offsetHeight;
+    const colW = (LARG_MM - GAP_MM) / 2;
+    const col = document.createElement("div"); col.className = "colu"; col.style.width = colW + "mm"; col.style.flex = "none";
+    med.appendChild(col);
+    const pre2 = document.createElement("pre"); desenhaImpressao(pre2, m, c.s, c.bemol);
+    const blocos = [];
+    [...pre2.children].forEach(est => {
+      col.appendChild(est);
+      // estrofe maior que uma coluna inteira: divide pelos pares acorde + letra
+      if (est.offsetHeight > PAG - hCab) [...est.children].forEach(g => { const e = document.createElement("span"); e.className = "estrofe"; e.appendChild(g); col.appendChild(e); blocos.push(e); });
+      else blocos.push(est);
+    });
+    const alturas = blocos.map(b => b.offsetHeight);
+    // 3) empacota: coluna 1 até o fim da folha, coluna 2, nova folha...
+    let pag, cols, ci = 0, usado = 0, livre = PAG - hCab;
+    const novaPag = primeira => {
+      pag = document.createElement("div"); pag.className = "pag";
+      if (primeira) pag.appendChild(cabBox);
+      const box = document.createElement("div"); box.className = "cols";
+      cols = [document.createElement("div"), document.createElement("div")];
+      cols.forEach(cc => { cc.className = "colu"; box.appendChild(cc); });
+      pag.appendChild(box); sec.appendChild(pag);
+      ci = 0; usado = 0;
+    };
+    novaPag(true);
+    blocos.forEach((b, i) => {
+      const h = alturas[i];
+      const branco = !b.textContent.replace(/ /g, " ").trim();
+      if (usado + h > livre && usado > 0) {
+        ci++; usado = 0;
+        if (ci > 1) { novaPag(false); livre = PAG; }
+      }
+      if (branco && usado === 0) return; // não começa coluna com linha em branco
+      cols[ci].appendChild(b); usado += h;
+    });
+    pa.appendChild(sec);
   });
-  const r = document.createElement("p"); r.className = "rod"; r.textContent = "Feito com CifraBox"; pa.appendChild(r);
+  medidor();
   if (demo) toast("Se a janela de impressão não abrir aqui, ela funciona no site publicado.");
   try { window.print(); } catch (e) {}
 }
@@ -1096,68 +1146,89 @@ function montaPDF(itens) {
     } catch (e) { FAM = "courier"; }
   }
   const M = 14, W = 210, H = 297, GAP = 8;
-  const pt = colunas === 2 ? 8.5 : 11;
-  const lh = pt * 0.3528 * 1.4, cw = pt * 0.3528 * 0.6;
-  const colW = (W - 2 * M - (colunas - 1) * GAP) / colunas;
-  const maxC = Math.max(20, Math.floor(colW / cw));
-  const quebra = partes => {
-    const chars = []; partes.forEach(p => [...p.t].forEach(ch => chars.push({ ch, a: p.ch })));
-    const out = [];
-    for (let i = 0; i < Math.max(chars.length, 1); i += maxC) out.push(chars.slice(i, i + maxC));
-    return out;
+  // medidas de cada layout: 1 coluna (letra normal) ou 2 colunas (letra um pouco menor)
+  const medidas = n => {
+    const pt = n === 2 ? 8.5 : 11, lh = pt * 0.3528 * 1.4, cw = pt * 0.3528 * 0.6;
+    const colW = (W - 2 * M - (n - 1) * GAP) / n;
+    return { n, pt, lh, cw, colW, maxC: Math.max(20, Math.floor(colW / cw)) };
   };
   const soAcorde = l => l.length === 1 && l[0].ch && !/^\[/.test(l[0].t);
-  itens.forEach(({ m, tom, capo: cp }, idx) => {
-    if (idx) doc.addPage();
-    const c = calcPara(m, tom, cp);
-    // cabeçalho
-    // nome grande; tom e artista discretos numa linha só
-    doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(15, 23, 42);
-    doc.text(doc.splitTextToSize(m.nome, W - 2 * M)[0], M, M + 5);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
-    doc.text([m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  "), M, M + 10.5);
-    const topo1 = M + 17, topoN = M;
-    let col = 0, y = topo1, topo = topo1;
-    const linhas = linhasDe(m, c.s, c.bemol);
+  const montaGrupos = (linhas, L) => {
+    const quebra = partes => {
+      const chars = []; partes.forEach(p => [...p.t].forEach(ch => chars.push({ ch, a: p.ch })));
+      const out = [];
+      for (let i = 0; i < Math.max(chars.length, 1); i += L.maxC) out.push(chars.slice(i, i + L.maxC));
+      return out;
+    };
     const grupos = [];
     for (let i = 0; i < linhas.length; i++) {
       let g = quebra(linhas[i]);
       if (soAcorde(linhas[i]) && linhas[i + 1] && !soAcorde(linhas[i + 1]) && linhas[i + 1].map(p => p.t).join("").trim()) { g = g.concat(quebra(linhas[i + 1])); i++; }
       grupos.push(g);
     }
-    // em 2 colunas, se couber numa folha, divide a música ao meio para as colunas ficarem equilibradas
-    let lim = H - M;
-    if (colunas === 2) {
-      const tot = grupos.reduce((t, g) => t + g.length * lh, 0);
-      if (tot <= 2 * (H - M - topo1)) lim = Math.min(H - M, topo1 + tot / 2 + lh);
+    return grupos;
+  };
+  const vaziaG = g => g.every(chs => !chs.map(o => o.ch).join("").trim());
+  // altura que a música ocupa numa coluna, já pulando estrofes que não cabem no fim
+  const alturaTotal = (grupos, L) => grupos.reduce((t, g) => t + g.length * L.lh, 0);
+  const TOPO1 = M + 17, UTIL1 = H - M - TOPO1;
+
+  itens.forEach(({ m, tom, capo: cp }, idx) => {
+    if (idx) doc.addPage();
+    const c = calcPara(m, tom, cp);
+    const linhas = linhasDe(m, c.s, c.bemol);
+    // 1) tenta em 1 coluna. 2 colunas só entram se a música NÃO couber numa folha
+    let L = medidas(1), grupos = montaGrupos(linhas, L);
+    const cabeUma = alturaTotal(grupos, L) <= UTIL1;
+    if (colunas === 2 && !cabeUma) { L = medidas(2); grupos = montaGrupos(linhas, L); }
+    const { pt, lh, cw, colW } = L;
+
+    // 2) se for uma folha só em 1 coluna, centraliza o bloco (título + cifra) na folha
+    let x0 = M;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(17);
+    const titulo = doc.splitTextToSize(m.nome, W - 2 * M)[0];
+    if (L.n === 1 && cabeUma) {
+      const maxChars = Math.max(1, ...grupos.flat().map(chs => chs.map(o => o.ch).join("").replace(/\s+$/, "").length));
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+      const larg = Math.max(maxChars * cw, doc.getTextWidth([m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  ")));
+      doc.setFont("helvetica", "bold"); doc.setFontSize(17);
+      const largT = Math.max(larg, doc.getTextWidth(titulo));
+      x0 = Math.max(M, (W - largT) / 2);
     }
-    const linhaDiv = () => { if (colunas === 2) { doc.setDrawColor(226, 232, 240); doc.line(W / 2, topo - 2, W / 2, H - M); } };
+    // cabeçalho: nome grande; artista e tom discretos
+    doc.setTextColor(15, 23, 42);
+    doc.text(titulo, x0, M + 5);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
+    doc.text([m.artista, textoTomPara(m, tom, cp)].filter(Boolean).join("  ·  "), x0, M + 10.5);
+
+    // 3) escreve: enche a coluna 1 até o fim da folha, depois a coluna 2, depois nova folha
+    let col = 0, topo = TOPO1, y = TOPO1;
+    const lim = H - M;
+    const linhaDiv = () => { if (L.n === 2) { doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.2); doc.line(W / 2, topo - 2, W / 2, H - M); } };
     const proxima = () => {
-      lim = H - M; col++;
-      if (col >= colunas) { doc.addPage(); col = 0; topo = topoN; linhaDiv(); }
+      col++;
+      if (col >= L.n) { doc.addPage(); col = 0; topo = M; linhaDiv(); }
       y = topo;
     };
     linhaDiv();
     doc.setFontSize(pt);
-    // estrofes: blocos separados por linha em branco; se não couber no que sobrou, vai inteira pra próxima coluna/página
-    const vaziaG = g => g.every(chs => !chs.map(o => o.ch).join("").trim());
     const alturaEstrofe = i => { let h = 0; for (let j = i; j < grupos.length && !vaziaG(grupos[j]); j++) h += grupos[j].length * lh; return h; };
     grupos.forEach((g, gi) => {
+      // estrofe que não cabe no que sobrou da coluna vai inteira para a próxima (se couber numa coluna)
       if (!vaziaG(g) && (gi === 0 || vaziaG(grupos[gi - 1]))) {
         const h = alturaEstrofe(gi);
-        if (y + h > lim && y > topo && h <= H - M - topoN) proxima();
+        if (y + h > lim && y > topo && h <= lim - M) proxima();
       }
       if (vaziaG(g) && y === topo) return; // não começa coluna com linha em branco
       if (y + g.length * lh > lim && y > topo) proxima();
       g.forEach(chars => {
         if (y + lh > lim) proxima();
-        let x = M + col * (colW + GAP), buf = "", a = null;
+        let x = x0 + col * (colW + GAP), buf = "", a = null;
         const sai = () => {
           if (!buf) return;
           doc.setFont(FAM, a ? "bold" : "normal");
           const cor = a && !corPreta ? [29, 78, 216] : [15, 23, 42];
           doc.setTextColor(...cor); doc.setDrawColor(...cor);
-          // na Courier (reserva) um contorno leve dá peso normal à letra
           const op = FAM === "courier" ? { renderingMode: "fillThenStroke" } : {};
           if (FAM === "courier") doc.setLineWidth(pt * (a ? 0.004 : 0.009));
           if (a) {
