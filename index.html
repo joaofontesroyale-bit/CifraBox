@@ -219,11 +219,12 @@ body.selecionando main{padding-bottom:300px}
         </div>
         <div class="capo">
           <label>Folha</label>
-          <div class="seg" role="group" aria-label="Colunas na folha">
-            <button type="button" data-col="1" class="on">1 coluna</button>
-            <button type="button" data-col="2">2 colunas</button>
-            <button type="button" data-col="fit" title="Tudo numa folha só: diminui a letra e usa 2 colunas se precisar">1 folha</button>
-          </div>
+          <select class="folhaSel" aria-label="Como a cifra ocupa a folha">
+            <option value="1">1 coluna</option>
+            <option value="2">2 colunas (se não couber)</option>
+            <option value="fit1">1 folha, 1 coluna</option>
+            <option value="fit2">1 folha, 2 colunas</option>
+          </select>
         </div>
         <div class="capo">
           <label>Cor</label>
@@ -314,6 +315,7 @@ details.mais .opcs{margin-top:2px}
 .opcs .capo label{min-width:52px}
 .capo{display:flex;align-items:center;gap:10px;margin-top:8px}
 .capo label{margin:0;font-size:13px;color:var(--mute);flex:none}
+.folhaSel{width:auto;min-height:36px;padding:4px 8px;font-size:14px;border-radius:10px}
 .dicas{display:flex;gap:2px 12px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--mute)}
 .dicas:empty{display:none}
 .dicas button{background:none;border:0;padding:2px 0;color:var(--blue);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
@@ -353,11 +355,12 @@ details.mais .opcs{margin-top:2px}
         </div>
         <div class="capo">
           <label>Folha</label>
-          <div class="seg" role="group" aria-label="Colunas na folha">
-            <button type="button" data-col="1" class="on">1 coluna</button>
-            <button type="button" data-col="2">2 colunas</button>
-            <button type="button" data-col="fit" title="Tudo numa folha só: diminui a letra e usa 2 colunas se precisar">1 folha</button>
-          </div>
+          <select class="folhaSel" aria-label="Como a cifra ocupa a folha">
+            <option value="1">1 coluna</option>
+            <option value="2">2 colunas (se não couber)</option>
+            <option value="fit1">1 folha, 1 coluna</option>
+            <option value="fit2">1 folha, 2 colunas</option>
+          </select>
         </div>
         <div class="capo">
           <label>Cor</label>
@@ -1084,10 +1087,11 @@ async function excluir(m) {
 $("btnApagar").onclick = () => excluir(atual);
 // Opções da folha (valem para a tela, a impressão e o PDF)
 function marca(attr, val) { document.querySelectorAll("[data-" + attr + "]").forEach(b => b.classList.toggle("on", b.dataset[attr] === String(val))); }
-function setColunas(n) { colunas = n; marca("col", n); }
+// colunas: 1, 2, "fit1" (1 folha com 1 coluna) ou "fit2" (1 folha com 2 colunas)
+function setColunas(n) { colunas = n; document.querySelectorAll(".folhaSel").forEach(sl => { sl.value = String(n); }); }
 function setCor(preto) { corPreta = preto; marca("cor", preto ? "preto" : "azul"); document.documentElement.dataset.cor = preto ? "preto" : "azul"; document.documentElement.style.setProperty("--chc", preto ? "#0f172a" : "#1d4ed8"); }
 function setSimples(v) { simples = v; marca("simp", v ? 1 : 0); if (atual && !$("vVer").classList.contains("hide")) desenhaVer(); }
-document.querySelectorAll("[data-col]").forEach(b => b.onclick = () => setColunas(b.dataset.col === "fit" ? "fit" : +b.dataset.col));
+document.querySelectorAll(".folhaSel").forEach(sl => sl.onchange = () => setColunas(/^\d$/.test(sl.value) ? +sl.value : sl.value));
 document.querySelectorAll("[data-cor]").forEach(b => b.onclick = () => setCor(b.dataset.cor === "preto"));
 document.querySelectorAll("[data-simp]").forEach(b => b.onclick = () => setSimples(b.dataset.simp === "1"));
 
@@ -1137,7 +1141,21 @@ function imprimir(itens) {
     const pre1 = document.createElement("pre"); desenhaImpressao(pre1, m, c.s, c.bemol);
     med.append(...cabecalhoImp(m, tom, cp), pre1);
     const cabeUma = med.scrollHeight <= PAG;
-    if (cabeUma || colunas === 1) {
+    let modo = colunas;
+    if (!cabeUma && modo === "fit1") {
+      // 1 folha, 1 coluna: diminui a letra até caber
+      let pt = fs1;
+      while (med.scrollHeight > PAG && pt > 5) { pt -= 0.5; med.style.setProperty("--pfs", pt + "pt"); }
+      if (med.scrollHeight > PAG) modo = "fit2"; // música enorme: só cabe numa folha com 2 colunas
+    }
+    if (!cabeUma && modo === "fit1") {
+      const pt = parseFloat(med.style.getPropertyValue("--pfs"));
+      sec.style.setProperty("--pfs", pt + "pt");
+      const pre = document.createElement("pre"); desenhaImpressao(pre, m, c.s, c.bemol);
+      sec.append(...cabecalhoImp(m, tom, cp), pre);
+      pa.appendChild(sec); return;
+    }
+    if (cabeUma || modo === 1) {
       sec.style.setProperty("--pfs", fs1 + "pt");
       const pre = document.createElement("pre"); desenhaImpressao(pre, m, c.s, c.bemol);
       sec.append(...cabecalhoImp(m, tom, cp), pre);
@@ -1175,7 +1193,7 @@ function imprimir(itens) {
       return folha + 1;
     };
     let ptUsado = fs2, medida = montaBlocos(fs2);
-    if (colunas === "fit") {
+    if (modo === "fit2") {
       while (empacota(medida) > 1 && ptUsado > 4) { ptUsado -= 0.5; medida = montaBlocos(ptUsado); }
     }
     sec.style.setProperty("--pfs", ptUsado + "pt");
@@ -1315,12 +1333,23 @@ function montaPDF(itens) {
     if (idx) doc.addPage();
     const c = calcPara(m, tom, cp);
     const linhas = linhasDe(m, c.s, c.bemol);
-    // 1 coluna se couber numa folha. Senão: "2 colunas" usa 2 colunas;
-    // "1 folha" usa 2 colunas e vai diminuindo a letra até caber tudo numa folha só.
+    // Se couber numa folha, sai normal em 1 coluna. Se não couber:
+    // "2 colunas" usa 2 colunas; "1 folha, 1 coluna" diminui a letra; "1 folha, 2 colunas" usa 2 colunas e diminui a letra.
     let L = medidas(1), grupos = montaGrupos(linhas, L);
     const cabeUma = alturaTotal(grupos, L) <= UTIL1;
     if (!cabeUma && colunas === 2) { L = medidas(2); grupos = montaGrupos(linhas, L); }
-    if (!cabeUma && colunas === "fit") {
+    let modo = colunas;
+    if (!cabeUma && modo === "fit1") {
+      // 1 folha, 1 coluna: usa a folha até o fim e diminui a letra só o necessário
+      let coube = false;
+      for (let pt = 10.75; pt >= 5; pt -= 0.25) {
+        L = medidas(1, pt); grupos = montaGrupos(linhas, L);
+        if (percorre(grupos, L, M, false) === 1) { coube = true; break; }
+      }
+      if (!coube) modo = "fit2"; // música enorme: só cabe numa folha com 2 colunas
+    }
+    if (!cabeUma && modo === "fit2") {
+      // 1 folha, 2 colunas: passa pra 2 colunas e diminui a letra até caber
       for (let pt = 8.5; pt >= 4; pt -= 0.25) {
         L = medidas(2, pt); grupos = montaGrupos(linhas, L);
         if (percorre(grupos, L, M, false) === 1) break;
