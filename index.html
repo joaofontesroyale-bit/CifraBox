@@ -168,7 +168,7 @@ textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px
 .linkSutil{background:none;border:0;padding:8px;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer;opacity:.7}
 body.selecionando .rodLista{display:none}
 .crow{display:flex;gap:8px;align-items:stretch}
-.del{flex:none;width:42px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-size:15px;transition:border-color .15s,background .15s}
+.del{flex:none;width:42px;color:var(--mute);font-weight:800;letter-spacing:1px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-size:15px;transition:border-color .15s,background .15s}
 .del:hover{border-color:#fecaca;background:#fef2f2}
 .card{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;transition:border-color .15s,transform .15s}
 .card:hover{border-color:#93c5fd;transform:translateY(-1px)}
@@ -211,7 +211,7 @@ body.selecionando main{padding-bottom:300px}
   <div id="lista" class="list"></div>
   <p class="rodLista"><button class="linkSutil" id="btnGerAbas">Gerenciar abas</button></p>
   <div id="selBar" class="selBar hide">
-    <div class="sbTop"><b id="selN">Toque nas músicas para selecionar</b><button class="btn ghost" id="selCancelar">Cancelar</button></div>
+    <div class="sbTop"><b id="selN">Toque nas músicas para selecionar</b><span style="display:flex;gap:4px"><button class="btn ghost danger" id="selExcluir">Excluir</button><button class="btn ghost" id="selCancelar">Cancelar</button></span></div>
     <div class="opcs">
         <div class="capo">
           <label>Acordes</label>
@@ -317,6 +317,7 @@ Exemplo de letra aqui"></textarea>
 .ddMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:9;min-width:190px;max-height:320px;overflow:auto;padding:6px;border-radius:16px;background:var(--bg);border:1px solid var(--line);box-shadow:0 12px 32px -12px rgba(15,23,42,.4)}
 .ddMenu button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:38px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--ink);font:700 14px var(--mono);cursor:pointer;text-align:left}
 .ddMenu button:hover{background:var(--sky)}
+#cardMenu button{font:600 15px Figtree,system-ui,sans-serif}
 .ddMenu button small{font:600 12px Figtree,system-ui,sans-serif;color:var(--mute)}
 .ddMenu button.on{background:var(--blue);color:#fff}
 .ddMenu button.on small{color:#dbeafe}
@@ -550,6 +551,7 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
     <div class="actions" style="margin-top:16px"><button type="button" class="btn" id="gaFechar">Fechar</button></div>
   </div>
 </div>
+<div id="cardMenu" class="ddMenu hide" role="menu" aria-label="Opções da cifra" style="position:absolute;min-width:200px"></div>
 <div id="printArea" class="folhaImp"></div>
 
 <!-- Bibliotecas com versão fixa e verificação de integridade: se o arquivo do CDN for alterado, o navegador bloqueia -->
@@ -760,6 +762,11 @@ const db = {
     const r1 = await sb.from("musicas").update({ categoria: null }).eq("categoria", aba.nome);
     if (r1.error) throw r1.error;
     if (aba.id) { const r2 = await sb.from("abas").delete().eq("id", aba.id); if (r2.error) throw r2.error; }
+  },
+  async apagarVarias(ids) {
+    if (demo) { musicas = musicas.filter(x => !ids.includes(x.id)); return; }
+    const { error } = await sb.from("musicas").delete().in("id", ids);
+    if (error) throw error;
   },
   async apagar(id) {
     if (demo) { musicas = musicas.filter(x => x.id !== id); return; }
@@ -1037,8 +1044,8 @@ function render() {
       render();
     };
     const linha = document.createElement("div"); linha.className = "crow";
-    const del = document.createElement("button"); del.className = "del"; del.setAttribute("aria-label", "Excluir " + m.nome); del.title = "Excluir cifra"; del.textContent = "🗑️";
-    del.onclick = () => excluir(m);
+    const del = document.createElement("button"); del.className = "del"; del.setAttribute("aria-label", "Opções de " + m.nome); del.setAttribute("aria-haspopup", "menu"); del.title = "Opções"; del.textContent = "⋯";
+    del.onclick = ev => { ev.stopPropagation(); abreMenuCard(m, del); };
     linha.append(c); if (!selecionando) linha.append(del);
     el.appendChild(linha);
     if (selecionando && sel.includes(m.id)) el.appendChild(opcoesSel(m));
@@ -1811,6 +1818,38 @@ function gerarPDF(itens, enviar) {
 $("btnPDF").onclick = () => gerarPDF([{ m: atual, tom: tomAtual, capo }], false);
 
 // ---------- Selecionar várias músicas ----------
+// ---------- Menu ⋯ de cada cifra na lista ----------
+function fechaMenuCard() { $("cardMenu").classList.add("hide"); }
+function abreMenuCard(m, botao) {
+  const mn = $("cardMenu"); mn.textContent = "";
+  const item = (txt, fn, cls) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = txt; if (cls) b.style.color = "var(--red)"; b.onclick = () => { fechaMenuCard(); fn(); }; mn.appendChild(b); };
+  item("Abrir", () => abrirVer(m.id));
+  item("Editar", () => abrirForm(m));
+  item("Selecionar várias", () => { setSelecionando(true); sel = [m.id]; render(); });
+  item("Excluir", () => excluir(m), true);
+  mn.classList.remove("hide");
+  const r = botao.getBoundingClientRect();
+  mn.style.top = (window.scrollY + r.bottom + 6) + "px";
+  mn.style.left = Math.max(8, window.scrollX + r.right - mn.offsetWidth) + "px";
+  mn.querySelector("button").focus({ preventScroll: true });
+}
+document.addEventListener("click", ev => { if (!ev.target.closest("#cardMenu")) fechaMenuCard(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") fechaMenuCard(); });
+window.addEventListener("scroll", fechaMenuCard, { passive: true });
+// excluir várias de uma vez (pela barra de seleção)
+$("selExcluir").onclick = async () => {
+  const ids = sel.slice();
+  if (!ids.length) return toast("Selecione as cifras que quer excluir.");
+  const ok = await confirmar(ids.length === 1 ? "Excluir 1 cifra?" : "Excluir " + ids.length + " cifras?", "Elas vão sumir da sua lista. Essa ação não pode ser desfeita.", "Excluir");
+  if (!ok) return;
+  try {
+    await db.apagarVarias(ids);
+    musicas = musicas.filter(x => !ids.includes(x.id));
+    toast(ids.length === 1 ? "Cifra excluída." : ids.length + " cifras excluídas. 🗑️");
+    setSelecionando(false);
+  } catch (e) { toast(erroAmigavel(e)); }
+};
+
 function setSelecionando(v) {
   selecionando = v; sel = [];
   document.body.classList.toggle("selecionando", v);
@@ -1819,7 +1858,7 @@ function setSelecionando(v) {
   render();
 }
 function atualizaSel() {
-  $("selN").textContent = sel.length ? (sel.length === 1 ? "1 música selecionada" : sel.length + " músicas selecionadas") : "Toque nas músicas para selecionar";
+  $("selN").textContent = sel.length ? (sel.length === 1 ? "1 cifra selecionada" : sel.length + " cifras selecionadas") : "Toque nas cifras para selecionar";
 }
 // Escolher tom e capo de cada música selecionada
 function opcoesSel(m) {
