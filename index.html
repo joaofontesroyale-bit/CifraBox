@@ -495,6 +495,23 @@ html[data-tema=escuro] #modalAbas .box{background:#26262b}
 .gaRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .gaDel{background:none;border:0;padding:6px 4px;font-size:12px;color:var(--mute);text-decoration:underline;cursor:pointer}
 .gaDel:hover{color:var(--red)}
+#modalPags{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:16px;z-index:30}
+#modalPags .box{background:#fff;border-radius:18px;padding:20px;max-width:420px;width:100%;max-height:85vh;display:flex;flex-direction:column}
+html[data-tema=escuro] #modalPags .box{background:#26262b}
+.pagsLista{overflow:auto;display:grid;gap:6px;max-height:46vh}
+.pagsCol{display:flex;flex-direction:column;min-height:0}
+.pagsTopo{display:flex;gap:8px;margin:-6px 0 4px}
+.pagsTopo .linkSutil{padding:4px 0;opacity:1}
+.pagItem{position:relative;padding-left:44px!important;margin:0!important}
+.pagItem.semCk{padding-left:12px!important}
+.pagItem input{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;min-height:0;accent-color:var(--blue);margin:0}
+.pagItem.on{border-color:var(--blue);background:var(--sky)}
+.juntar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 0;font-size:14px;font-weight:600;color:var(--ink)}
+.juntar input{width:18px;height:18px;min-height:0;accent-color:var(--blue);margin:0}
+.juntar small{width:100%;padding-left:24px;font-weight:400;color:var(--mute);font-size:12px}
+.pagItem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);text-align:left;cursor:pointer;font-size:15px}
+.pagItem:hover{border-color:#93c5fd;background:var(--sky)}
+.pagItem small{color:var(--mute);font-size:12px}
 #modalTxt{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:16px;z-index:30}
 #modalTxt .box{background:#fff;border-radius:18px;padding:22px;max-width:380px;width:100%}
 #modalTxt p{margin:0 0 12px;color:var(--mute)}
@@ -561,6 +578,35 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
     <h2 id="gaTit" style="font-size:20px">Gerenciar abas</h2>
     <div id="gaLista"></div>
     <div class="actions" style="margin-top:16px"><button type="button" class="btn" id="gaFechar">Fechar</button></div>
+  </div>
+</div>
+<div id="modalPags" class="hide" role="dialog" aria-modal="true" aria-labelledby="pagsTit">
+  <div class="box">
+    <h2 id="pagsTit" style="font-size:20px;margin:0 0 4px">Esse arquivo tem várias cifras</h2>
+    <div class="tabs" style="margin:4px 0 12px">
+      <button type="button" id="pagsModoAuto" class="on">Automático</button>
+      <button type="button" id="pagsModoManual">Manual</button>
+    </div>
+    <!-- automático: o app já separou as cifras; toque numa ou importe todas -->
+    <div id="pagsAuto" class="pagsCol">
+      <p style="margin:0 0 10px;color:var(--mute);font-size:14px">O app achou uma cifra em cada página. Toque numa pra importar, ou importe todas.</p>
+      <div id="pagsListaAuto" class="pagsLista"></div>
+      <div class="actions" style="margin-top:12px">
+        <button type="button" class="btn" id="pagsCancelar">Cancelar</button>
+        <button type="button" class="btn pri" id="pagsImportarTodas" style="flex:1">Importar todas</button>
+      </div>
+    </div>
+    <!-- manual: você marca as páginas -->
+    <div id="pagsManual" class="pagsCol hide">
+      <p style="margin:0 0 10px;color:var(--mute);font-size:14px">Marque as páginas que você quer importar.</p>
+      <div class="pagsTopo"><button type="button" class="linkSutil" id="pagsMarcarTodas">Marcar todas</button><button type="button" class="linkSutil" id="pagsDesmarcar">Desmarcar</button></div>
+      <div id="pagsLista" class="pagsLista"></div>
+      <label class="juntar"><input type="checkbox" id="pagsJuntar"> Juntar as páginas marcadas numa cifra só <small>(pra música que ocupa mais de uma página)</small></label>
+      <div class="actions" style="margin-top:12px">
+        <button type="button" class="btn" id="pagsCancelar2">Cancelar</button>
+        <button type="button" class="btn pri" id="pagsTodas" style="flex:1">Importar</button>
+      </div>
+    </div>
   </div>
 </div>
 <div id="cardMenu" class="ddMenu hide" role="menu" aria-label="Opções da cifra" style="position:absolute;min-width:200px"></div>
@@ -1167,24 +1213,45 @@ function realinhaAcordes(linhas, fonte) {
   }
   return out;
 }
+// Lê os parágrafos do Word. Onde tiver quebra de página, coloca a marca "\f".
+// Quebras "de verdade" (Ctrl+Enter, seção em nova página) valem mais; se não tiver nenhuma,
+// usa as quebras que o próprio Word marcou ao mostrar as páginas.
 function xmlParaLinhas(xml) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-  const linhas = [];
-  [...doc.getElementsByTagNameNS(W, "p")].forEach(par => {
-    let t = "";
-    const anda = no => {
-      for (const c of no.childNodes) {
-        if (c.namespaceURI !== W) { if (c.nodeType === 1) anda(c); continue; }
-        if (c.localName === "t") t += c.textContent;
-        else if (c.localName === "tab") t += "    ";
-        else if (c.localName === "br" || c.localName === "cr") { linhas.push(t); t = ""; }
-        else if (c.localName !== "p") anda(c);
-      }
-    };
-    anda(par); linhas.push(t);
-  });
-  return linhas;
+  const montar = usarSuaves => {
+    const linhas = []; let quebras = 0;
+    [...doc.getElementsByTagNameNS(W, "p")].forEach(par => {
+      let t = "";
+      const pPr = [...par.childNodes].find(c => c.localName === "pPr");
+      if (pPr && [...pPr.childNodes].some(c => c.localName === "pageBreakBefore" && c.getAttributeNS(W, "val") !== "0" && c.getAttributeNS(W, "val") !== "false")) { linhas.push("\f"); quebras++; }
+      const anda = no => {
+        for (const c of no.childNodes) {
+          if (c.namespaceURI !== W) { if (c.nodeType === 1) anda(c); continue; }
+          if (c.localName === "t") t += c.textContent;
+          else if (c.localName === "tab") t += "    ";
+          else if (c.localName === "br" && c.getAttributeNS(W, "type") === "page") { linhas.push(t); linhas.push("\f"); quebras++; t = ""; }
+          else if (c.localName === "lastRenderedPageBreak" && usarSuaves) { if (t.trim()) linhas.push(t); linhas.push("\f"); quebras++; t = ""; }
+          else if (c.localName === "br" || c.localName === "cr") { linhas.push(t); t = ""; }
+          else if (c.localName === "pPr") { /* quebra de seção fica no fim do parágrafo */ }
+          else if (c.localName !== "p") anda(c);
+        }
+      };
+      anda(par); linhas.push(t);
+      // seção que começa em página nova
+      const sec = pPr && [...pPr.childNodes].find(c => c.localName === "sectPr");
+      if (sec) { const tp = [...sec.childNodes].find(c => c.localName === "type"); const v = tp ? tp.getAttributeNS(W, "val") : "nextPage"; if (v !== "continuous") { linhas.push("\f"); quebras++; } }
+    });
+    return { linhas, quebras };
+  };
+  const firme = montar(false);
+  return firme.quebras ? firme.linhas : montar(true).linhas;
+}
+// separa o arquivo em páginas (só as que têm conteúdo)
+function separaPaginas(linhas) {
+  const pags = [[]];
+  linhas.forEach(l => { if (l === "\f") pags.push([]); else pags[pags.length - 1].push(l); });
+  return pags.filter(p => p.some(l => l.trim()));
 }
 const tomNormal = (raizTom, menor) => { const i = IDX[raizTom]; return i === undefined ? null : (menor ? TONS_MEN : TONS_MAI)[i]; };
 function capitaliza(t) {
@@ -1231,29 +1298,104 @@ function interpretaCifra(linhasBrutas) {
   }
   return { nome, artista, tom, capo, cifra: corpo.join("\n") };
 }
+// preenche o formulário com uma cifra lida do arquivo
+function preencheImportada(r, nomeArq) {
+  $("mNome").value = (r.nome || nomeArq.replace(/\.(docx|txt)$/i, "").replace(/[_]+/g, " ")).slice(0, 120);
+  $("mArtista").value = (r.artista || "").slice(0, 120);
+  if (r.tom) { $("mTom").value = r.tom; preencheCapo(r.capo || 0); }
+  else if (r.capo !== null) preencheCapo(r.capo);
+  $("mCifra").value = r.cifra;
+  toast("Cifra importada! Confere os campos e toca em Salvar. ✅");
+  $("mNome").focus();
+}
+// salva todas as páginas de uma vez, cada uma como uma cifra
+async function importarTodas(cifras, nomeArq) {
+  let ok = 0;
+  const aba = $("mCat").value && $("mCat").value !== "__nova" ? $("mCat").value : null;
+  for (const [i, r] of cifras.entries()) {
+    try {
+      const salvo = await db.salvar({ nome: (r.nome || nomeArq.replace(/\.(docx|txt)$/i, "") + " " + (i + 1)).slice(0, 120), artista: r.artista ? r.artista.slice(0, 120) : null, tom_original: r.tom || "C", capo: r.capo || 0, categoria: aba, cifra: r.cifra, cifra_simplificada: null });
+      if (!demo) musicas.push(salvo);
+      ok++;
+    } catch (e) {}
+  }
+  $("modalPags").classList.add("hide");
+  toast(ok === cifras.length ? ok + " cifras importadas! 🎸" : ok + " de " + cifras.length + " cifras importadas.");
+  mostra("vLista"); render();
+}
+function escolhePagina(cifras, nomeArq, paginas) {
+  const box = $("pagsLista"); box.textContent = "";
+  const marcadas = new Set();
+  const atualiza = () => {
+    [...box.children].forEach((el, i) => { el.classList.toggle("on", marcadas.has(i)); el.querySelector("input").checked = marcadas.has(i); });
+    const n = marcadas.size, junta = $("pagsJuntar").checked;
+    $("pagsTodas").textContent = !n ? "Marque uma página" : junta && n > 1 ? "Juntar " + n + " páginas" : n === 1 ? "Importar 1 página" : "Importar " + n + " cifras";
+  };
+  cifras.forEach((r, i) => {
+    const lb = document.createElement("label"); lb.className = "pagItem";
+    const ck = document.createElement("input"); ck.type = "checkbox";
+    ck.onchange = () => { ck.checked ? marcadas.add(i) : marcadas.delete(i); atualiza(); };
+    // no modo manual aparece só o número da página
+    const t = document.createElement("b"); t.textContent = "Página " + (i + 1);
+    lb.append(ck, t); box.appendChild(lb);
+  });
+  $("pagsTit").textContent = "Esse arquivo tem " + cifras.length + " páginas com cifra";
+  // lista automática: tocar = importar aquela cifra
+  const auto = $("pagsListaAuto"); auto.textContent = "";
+  cifras.forEach((r, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "pagItem semCk";
+    const t = document.createElement("b"); t.textContent = r.nome || "Sem nome";
+    const sm = document.createElement("small"); sm.textContent = "Página " + (i + 1) + (r.tom ? " · Tom " + r.tom : "") + (r.artista ? " · " + r.artista : "");
+    b.append(t, sm);
+    b.onclick = () => { $("modalPags").classList.add("hide"); preencheImportada(r, nomeArq); };
+    auto.appendChild(b);
+  });
+  $("pagsImportarTodas").textContent = "Importar todas (" + cifras.length + ")";
+  $("pagsImportarTodas").onclick = () => importarTodas(cifras, nomeArq);
+  modoPags(false);
+  $("pagsJuntar").checked = false; $("pagsJuntar").onchange = atualiza;
+  $("pagsMarcarTodas").onclick = () => { cifras.forEach((_, i) => marcadas.add(i)); atualiza(); };
+  $("pagsDesmarcar").onclick = () => { marcadas.clear(); atualiza(); };
+  $("pagsTodas").onclick = () => {
+    const sel = [...marcadas].sort((a, b) => a - b);
+    if (!sel.length) return toast("Marque pelo menos uma página.");
+    if ($("pagsJuntar").checked && sel.length > 1) {
+      // junta as páginas marcadas e lê como uma música só
+      const r = interpretaCifra(sel.flatMap((i, k) => k ? [""].concat(paginas[i]) : paginas[i]));
+      if (r.cifra.length > 30000) return toast("Ficou grande demais pra uma cifra só.");
+      $("modalPags").classList.add("hide"); preencheImportada(r, nomeArq); return;
+    }
+    if (sel.length === 1) { $("modalPags").classList.add("hide"); preencheImportada(cifras[sel[0]], nomeArq); return; }
+    importarTodas(sel.map(i => cifras[i]), nomeArq);
+  };
+  atualiza();
+  $("modalPags").classList.remove("hide");
+}
+$("pagsCancelar").onclick = $("pagsCancelar2").onclick = () => $("modalPags").classList.add("hide");
+function modoPags(manual) {
+  $("pagsAuto").classList.toggle("hide", manual); $("pagsManual").classList.toggle("hide", !manual);
+  $("pagsModoAuto").classList.toggle("on", !manual); $("pagsModoManual").classList.toggle("on", manual);
+}
+$("pagsModoAuto").onclick = () => modoPags(false);
+$("pagsModoManual").onclick = () => modoPags(true);
+
 $("arqWord").addEventListener("change", async ev => {
   const arq = ev.target.files[0]; ev.target.value = "";
   if (!arq) return;
   if (arq.size > 5 * 1024 * 1024) return toast("Arquivo grande demais (máximo 5 MB).");
   try {
-    let linhas;
-    if (/\.txt$/i.test(arq.name) || arq.type === "text/plain") linhas = (await arq.text()).split(/\r?\n/);
+    let paginas;
+    if (/\.txt$/i.test(arq.name) || arq.type === "text/plain") paginas = (await arq.text()).split("\f").map(t => t.split(/\r?\n/)).filter(p => p.some(l => l.trim()));
     else {
       const buf = await arq.arrayBuffer();
       const docXml = await lerDocx(buf), estilos = await lerDocx(buf, "word/styles.xml"), tema = await lerDocx(buf, "word/theme/theme1.xml");
-      linhas = realinhaAcordes(xmlParaLinhas(docXml).map(l => normaliza(l)), fonteDoWord(docXml, estilos, tema));
+      const fonte = fonteDoWord(docXml, estilos, tema);
+      paginas = separaPaginas(xmlParaLinhas(docXml).map(l => l === "\f" ? l : normaliza(l))).map(p => realinhaAcordes(p, fonte));
     }
-    const r = interpretaCifra(linhas);
-    if (!r.cifra.trim()) return toast("Não achei a cifra nesse arquivo.");
-    if (r.cifra.length > 30000) return toast("A cifra desse arquivo é grande demais.");
-    // se o arquivo não tiver nome na 1ª linha, usa o nome do arquivo
-    $("mNome").value = (r.nome || arq.name.replace(/\.(docx|txt)$/i, "").replace(/[_]+/g, " ")).slice(0, 120);
-    $("mArtista").value = (r.artista || "").slice(0, 120);
-    if (r.tom) { $("mTom").value = r.tom; preencheCapo(r.capo || 0); }
-    else if (r.capo !== null) preencheCapo(r.capo);
-    $("mCifra").value = r.cifra;
-    toast("Cifra importada! Confere os campos e toca em Salvar. ✅");
-    $("mNome").focus();
+    const pares = paginas.map(p => [p, interpretaCifra(p)]).filter(([, r]) => r.cifra.trim() && r.cifra.length <= 30000);
+    if (!pares.length) return toast("Não achei nenhuma cifra nesse arquivo.");
+    if (pares.length === 1) preencheImportada(pares[0][1], arq.name);
+    else escolhePagina(pares.map(x => x[1]), arq.name, pares.map(x => x[0]));
   } catch (e) {
     toast(/antigo/.test(e.message) ? "Seu navegador é antigo demais pra ler .docx. Tente pelo Chrome atualizado." : "Não consegui ler esse arquivo. Ele é um .docx do Word?");
   }
