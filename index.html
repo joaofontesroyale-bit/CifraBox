@@ -402,6 +402,7 @@ details.mais .opcs{margin-top:2px}
 .cl .ch{font-size:1.15em;font-weight:700;line-height:1.4}
 .cl .rot{font-size:1em}
 .cl .obs{color:var(--mute);font-style:italic;font-weight:400}
+.cl .obs.obsN{color:var(--chc,var(--blue));font-weight:700}
 </style>
 <section id="vVer" class="hide">
   <div class="lTopo">
@@ -685,6 +686,19 @@ function observacoes(t) {
   });
   return r;
 }
+// dentro de uma observação, quais palavras são notas/acordes que devem mudar de tom?
+// Ex.: "(notas passagem: C B G E)" → C B G E mudam. "(E repete)" → o "E" fica (é só uma letra solta).
+function notasDaObservacao(t) {
+  const pos = new Set();
+  observacoes(t).forEach(([a, b]) => {
+    const toks = []; t.slice(a, b).replace(/\S+/g, (tok, p) => { toks.push({ tok, p: a + p }); });
+    const ehNota = x => ehAcorde(x.replace(/^\(+|[),;.]+$/g, ""));
+    const doisPontos = toks.findIndex(x => /:$/.test(x.tok));
+    const notas = toks.filter((x, i) => ehNota(x.tok) && (doisPontos >= 0 ? i > doisPontos : true));
+    if (doisPontos >= 0 ? notas.length : notas.length >= 2) notas.forEach(x => pos.add(x.p));
+  });
+  return pos;
+}
 const semObservacoes = t => { let out = t; observacoes(t).reverse().forEach(([a, b]) => { out = out.slice(0, a) + " ".repeat(b - a) + out.slice(b); }); return out; };
 function analisaLinha(l) {
   let rot = l.match(/^\s*(?:\[[^\]]{2,30}\]|[A-Za-zÀ-ú ]{2,20}:)\s*/);
@@ -703,9 +717,15 @@ function analisaLinha(l) {
 
 function transpLinhaAcordes(l, s, bemol, rotulo) {
   const corpo = l.slice(rotulo.length);
-  const obs = observacoes(corpo);
+  const obs = observacoes(corpo), notas = notasDaObservacao(corpo);
   let out = "";
   corpo.replace(/\S+/g, (tok, pos) => {
+    if (obs.some(([a, b]) => pos >= a && pos < b) && notas.has(pos)) { // nota de passagem dentro da observação: muda de tom
+      const pre = tok.match(/^\(*/)[0], fim = tok.match(/[),;.]*$/)[0];
+      const novo = pre + transpAcorde(tok.slice(pre.length, tok.length - fim.length), s, bemol) + fim;
+      if (out.length < pos) out += " ".repeat(pos - out.length); else if (out.length && out[out.length - 1] !== " ") out += " ";
+      out += novo; return;
+    }
     if (obs.some(([a, b]) => pos >= a && pos < b)) { // palavra de observação: fica igual
       if (out.length < pos) out += " ".repeat(pos - out.length); else if (out.length && out[out.length - 1] !== " ") out += " ";
       out += tok; return;
@@ -771,11 +791,11 @@ function simplificaTexto(txt, tom) {
 function linhaEl(partes) {
   if (partes.length === 1 && partes[0].ch) {
     const d = document.createElement("span"); d.className = "cl";
-    const t = partes[0].t, obs = observacoes(t);
+    const t = partes[0].t, obs = observacoes(t), notasObs = notasDaObservacao(t);
     t.replace(/\S+/g, (tok, pos) => {
       const o = document.createElement("span"); o.style.left = pos + "ch";
       const ehObs = obs.some(([a, b]) => pos >= a && pos < b);
-      const b = document.createElement(ehObs ? "span" : "b"); b.className = ehObs ? "obs" : ehAcorde(tok) ? "ch" : "ch rot"; b.textContent = tok; // rótulos (Intro:) ficam no tamanho normal
+      const b = document.createElement(ehObs ? "span" : "b"); b.className = ehObs ? (notasObs.has(pos) ? "obs obsN" : "obs") : ehAcorde(tok) ? "ch" : "ch rot"; b.textContent = tok; // rótulos (Intro:) ficam no tamanho normal
       o.appendChild(b); d.appendChild(o);
     });
     d.style.minWidth = (t.length + 3) + "ch";
