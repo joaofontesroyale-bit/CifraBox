@@ -164,6 +164,8 @@ textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:260px
 .abaInfo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 12px;font-size:14px;color:var(--mute)}
 .abaInfo .btn{min-height:36px;padding:0 12px;font-size:14px}
 .list{display:grid;gap:6px}
+.grupoArt{margin:10px 2px 0;font-size:12px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.4px}
+.grupoArt:first-child{margin-top:0}
 .rodLista{text-align:center;margin:28px 0 0}
 .linkSutil{background:none;border:0;padding:8px;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;cursor:pointer;opacity:.7}
 body.selecionando .rodLista{display:none}
@@ -1104,6 +1106,8 @@ async function carregar() {
   }
   catch (e) { estado("err", "Não deu para carregar.", erroAmigavel(e), "Tentar de novo", carregar); }
 }
+// "Projeto Sola", "projeto sola" e "PROJETO  SOLA" contam como o mesmo artista
+const chaveArtista = a => (a || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
 function render() {
   // chips
   const ch = $("chips"); ch.textContent = "";
@@ -1122,19 +1126,32 @@ function render() {
   const lista = musicas
     .filter(m => filtroCat === "Todas" || (filtroCat === "Sem aba" ? !m.categoria : m.categoria === filtroCat))
     .filter(m => !q || (m.nome + " " + (m.artista || "")).toLowerCase().includes(q))
-    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    // em ordem de artista (as do mesmo artista juntas) e, dentro dele, por nome; sem artista vão pro fim
+    .sort((a, b) => {
+      const ka = chaveArtista(a.artista), kb = chaveArtista(b.artista);
+      if (ka !== kb) return !ka ? 1 : !kb ? -1 : ka.localeCompare(kb, "pt-BR");
+      return a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" });
+    });
   $("contagem").textContent = musicas.length === 1 ? "1 cifra salva" : musicas.length + " cifras salvas";
   if (!musicas.length) return estado("empty", "Nenhuma cifra ainda", "Cole sua primeira cifra e ela fica guardada aqui.", "+ Nova cifra", () => abrirForm());
   if (!lista.length) return estado("empty", "Nada encontrado", q ? "Tente buscar com outras palavras." : "Ainda não tem música nessa aba.");
   atualizaSel();
   const el = $("lista"); el.textContent = "";
+  let grupoAtual = null;
   lista.forEach(m => {
+    // título do grupo quando muda o artista
+    const k = chaveArtista(m.artista);
+    if (k !== grupoAtual) {
+      grupoAtual = k;
+      if (k) { const h = document.createElement("div"); h.className = "grupoArt"; h.textContent = m.artista.trim(); el.appendChild(h); }
+      else if (lista.some(x => chaveArtista(x.artista))) { const h = document.createElement("div"); h.className = "grupoArt"; h.textContent = "Outras"; el.appendChild(h); }
+    }
     const c = document.createElement("button"); c.className = "card" + (selecionando ? " marcavel" : "") + (sel.includes(m.id) ? " sel" : "") + (selecionando && modoSel === "excluir" ? " del-mode" : "");
     if (selecionando) { const ck = document.createElement("span"); ck.className = "chk"; ck.textContent = sel.includes(m.id) ? "✓" : ""; c.appendChild(ck); }
     const info = document.createElement("span"); info.className = "info";
     const t = document.createElement("div"); t.className = "t"; t.textContent = m.nome;
     info.append(t);
-    if (m.artista) { const a = document.createElement("div"); a.className = "a"; a.textContent = m.artista; info.append(a); }
+    // o artista já aparece no título do grupo, então o cartão mostra só o nome
     c.append(info);
     if (m.categoria) { const g = document.createElement("span"); g.className = "tag"; g.textContent = m.categoria; c.appendChild(g); }
     c.onclick = () => {
