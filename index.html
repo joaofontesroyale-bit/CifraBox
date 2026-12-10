@@ -271,9 +271,9 @@ body.selecionando main{padding-bottom:300px}
   <button class="btn ghost" id="formVoltar" style="padding-left:0">← Voltar</button>
   <h2 id="formTitulo">Nova cifra</h2>
   <div class="importar" id="importBox">
-    <label class="btn" for="arqWord">📄 Importar do Word</label>
-    <input type="file" id="arqWord" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
-    <span class="hint" style="margin:0">Escolha um arquivo .docx (ou .txt) e o app preenche tudo.</span>
+    <label class="btn" for="arqWord">📄 Importar arquivo</label>
+    <input type="file" id="arqWord" accept=".docx,.pdf,.txt,.cho,.chopro,.chordpro,.crd,.pro,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+    <span class="hint" style="margin:0">Word, PDF, texto (.txt) ou ChordPro. O app preenche tudo.</span>
   </div>
   <form id="fMusica" novalidate>
     <label for="mNome">Nome da música</label>
@@ -589,7 +589,7 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
     </div>
     <!-- automático: o app já separou as cifras; toque numa ou importe todas -->
     <div id="pagsAuto" class="pagsCol">
-      <p style="margin:0 0 10px;color:var(--mute);font-size:14px">O app achou uma cifra em cada página. Toque numa pra importar, ou importe todas.</p>
+      <p style="margin:0 0 10px;color:var(--mute);font-size:14px">O app separou as cifras do arquivo. Toque numa pra importar, ou importe todas.</p>
       <div id="pagsListaAuto" class="pagsLista"></div>
       <div class="actions" style="margin-top:12px">
         <button type="button" class="btn" id="pagsCancelar">Cancelar</button>
@@ -658,9 +658,9 @@ function transpAcorde(tok, s, bemol) {
   if (m[4]) r += "/" + nota(m[4] + m[5], s, bemol);
   return r;
 }
-const limpa = t => t.replace(/^[(\[]+|[)\]]+$/g, "");
+const limpa = t => t.replace(/^[(\[]+|[)\]–—,]+$/g, "");
 const ehAcorde = t => CHORD.test(limpa(t));
-const EXTRA = /^(\||-+|\/|x\d+|\(?\d+x\)?|\(?x\d+\)?|\.+|:\|?|\|:|[()\[\]{}]+|>+|→)$/i;
+const EXTRA = /^(\||-+|[–—]+|\/|x\d+|\(?\d+x\)?|\(?x\d+\)?|\.+|:\|?|\|:|[()\[\]{}]+|>+|→)$/i;
 
 // Limpa caracteres invisíveis e espaços "especiais" que vêm ao copiar de sites
 function normaliza(txt) {
@@ -694,6 +694,7 @@ function transpLinhaAcordes(l, s, bemol, rotulo) {
     const pre = tok.match(/^[(\[]*/)[0];
     let meio = tok.slice(pre.length), pos2 = "";
     const conta = (t, c) => t.split(c).length - 1;
+    const tr = meio.match(/[–—,]+$/); if (tr) { pos2 = tr[0]; meio = meio.slice(0, -tr[0].length); }
     while (/[)\]]$/.test(meio) && (meio.endsWith("]") || conta(meio, "(") < conta(meio, ")"))) { pos2 = meio.slice(-1) + pos2; meio = meio.slice(0, -1); }
     const novo = ehAcorde(tok) ? pre + transpAcorde(meio, s, bemol) + pos2 : tok;
     if (out.length < pos) out += " ".repeat(pos - out.length);
@@ -1213,44 +1214,186 @@ function realinhaAcordes(linhas, fonte) {
   }
   return out;
 }
-// Lê os parágrafos do Word. Onde tiver quebra de página, coloca a marca "\f".
-// Quebras "de verdade" (Ctrl+Enter, seção em nova página) valem mais; se não tiver nenhuma,
-// usa as quebras que o próprio Word marcou ao mostrar as páginas.
+// Lê os parágrafos do Word.
+//  "\f" = quebra de página de verdade (Ctrl+Enter, seção nova)   "\v" = fim de página que o Word mostrou
+//  "\u0007" = aqui começa um título de música (negrito, em maiúsculas, numerado ou com estilo de título)
 function xmlParaLinhas(xml) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-  const montar = usarSuaves => {
-    const linhas = []; let quebras = 0;
-    [...doc.getElementsByTagNameNS(W, "p")].forEach(par => {
-      let t = "";
-      const pPr = [...par.childNodes].find(c => c.localName === "pPr");
-      if (pPr && [...pPr.childNodes].some(c => c.localName === "pageBreakBefore" && c.getAttributeNS(W, "val") !== "0" && c.getAttributeNS(W, "val") !== "false")) { linhas.push("\f"); quebras++; }
-      const anda = no => {
-        for (const c of no.childNodes) {
-          if (c.namespaceURI !== W) { if (c.nodeType === 1) anda(c); continue; }
-          if (c.localName === "t") t += c.textContent;
-          else if (c.localName === "tab") t += "    ";
-          else if (c.localName === "br" && c.getAttributeNS(W, "type") === "page") { linhas.push(t); linhas.push("\f"); quebras++; t = ""; }
-          else if (c.localName === "lastRenderedPageBreak" && usarSuaves) { if (t.trim()) linhas.push(t); linhas.push("\f"); quebras++; t = ""; }
-          else if (c.localName === "br" || c.localName === "cr") { linhas.push(t); t = ""; }
-          else if (c.localName === "pPr") { /* quebra de seção fica no fim do parágrafo */ }
-          else if (c.localName !== "p") anda(c);
+  const filho = (n, nome) => n && [...n.childNodes].find(c => c.localName === nome);
+  const ligado = el => el && !/^(0|false|off)$/i.test(el.getAttributeNS(W, "val") || "");
+  const linhas = [];
+  [...doc.getElementsByTagNameNS(W, "p")].forEach(par => {
+    let t = "";
+    const pPr = filho(par, "pPr");
+    if (ligado(filho(pPr, "pageBreakBefore"))) linhas.push("\f");
+    // negrito: todos os pedaços com texto em negrito
+    let comTexto = 0, emNegrito = 0;
+    const anda = no => {
+      for (const c of no.childNodes) {
+        if (c.namespaceURI !== W) { if (c.nodeType === 1) anda(c); continue; }
+        if (c.localName === "r") {
+          const txt = [...c.getElementsByTagNameNS(W, "t")].map(x => x.textContent).join("");
+          if (txt.trim()) { comTexto++; if (ligado(filho(filho(c, "rPr"), "b"))) emNegrito++; }
+          anda(c);
         }
-      };
-      anda(par); linhas.push(t);
-      // seção que começa em página nova
-      const sec = pPr && [...pPr.childNodes].find(c => c.localName === "sectPr");
-      if (sec) { const tp = [...sec.childNodes].find(c => c.localName === "type"); const v = tp ? tp.getAttributeNS(W, "val") : "nextPage"; if (v !== "continuous") { linhas.push("\f"); quebras++; } }
+        else if (c.localName === "t") t += c.textContent;
+        else if (c.localName === "tab") t += "    ";
+        else if (c.localName === "br" && c.getAttributeNS(W, "type") === "page") { linhas.push(t); linhas.push("\f"); t = ""; }
+        else if (c.localName === "lastRenderedPageBreak") { if (t.trim()) { linhas.push(t); t = ""; } linhas.push("\v"); }
+        else if (c.localName === "br" || c.localName === "cr") { linhas.push(t); t = ""; }
+        else if (c.localName === "pPr" || c.localName === "rPr") { }
+        else if (c.localName !== "p") anda(c);
+      }
+    };
+    anda(par);
+    // é título de música?
+    const tt = t.trim(), estilo = (filho(pPr, "pStyle") || { getAttributeNS: () => "" }).getAttributeNS(W, "val") || "";
+    const temNumero = !!filho(pPr, "numPr") || /^\d{1,3}\s*[.\-)]/.test(tt);
+    const estiloTitulo = /^(heading|title|t[ií]?tulo|ttulo)/i.test(estilo);
+    const negrito = comTexto && emNegrito === comTexto;
+    const maiusc = tt === tt.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(tt);
+    if (tt && tt.length <= 60 && !analisaLinha(t) && !/:\s*\S/.test(tt) && !/:$/.test(tt) &&
+        (estiloTitulo || (negrito && (temNumero || maiusc)))) linhas.push("\u0007");
+    linhas.push(t);
+    const sec = filho(pPr, "sectPr");
+    if (sec) { const tp = filho(sec, "type"); const v = tp ? tp.getAttributeNS(W, "val") : "nextPage"; if (v !== "continuous") linhas.push("\f"); }
+  });
+  return linhas;
+}
+// separa por títulos de música (quando o arquivo tem 2 ou mais títulos)
+function separaPorTitulos(linhas) {
+  const blocos = [[]];
+  linhas.forEach(l => {
+    if (l === "\u0007") { if (blocos[blocos.length - 1].some(x => x.trim())) blocos.push([]); return; }
+    if (l === "\f" || l === "\v") return;
+    blocos[blocos.length - 1].push(l);
+  });
+  // o que vier antes do 1º título só conta se tiver acordes
+  if (blocos.length > 1 && !blocos[0].some(l => analisaLinha(l))) blocos.shift();
+  return blocos.filter(b => b.some(l => l.trim()));
+}
+// ----- ChordPro (.cho / .chopro), formato de apps de cifra: {title: ...} e acordes [C] no meio da letra -----
+function chordproParaLinhas(txt) {
+  let nome = "", artista = "", tom = "", capo = "";
+  const corpo = [];
+  txt.split(/\r?\n/).forEach(l => {
+    const m = l.trim().match(/^\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}$/i);
+    if (!m) { corpo.push(l); return; }
+    const d = m[1].toLowerCase(), v = (m[2] || "").trim();
+    if (d === "title" || d === "t") nome = v;
+    else if (d === "subtitle" || d === "st" || d === "artist") artista = artista || v;
+    else if (d === "key") tom = v;
+    else if (d === "capo") capo = v;
+    else if (d === "comment" || d === "c" || d === "ci" || d === "comment_italic") corpo.push(v.endsWith(":") ? v : v + ":");
+    else if (d === "start_of_chorus" || d === "soc") corpo.push("REFRÃO");
+    else if (d === "end_of_chorus" || d === "eoc") corpo.push("");
+    else if (d === "new_page" || d === "np") corpo.push("\f");
+  });
+  return [nome, artista, tom ? "Tom: " + tom : "", capo ? "Capo " + capo : ""].filter(Boolean).concat([""], corpo);
+}
+// ----- PDF: usa o pdf.js (carregado só quando precisa, com verificação de integridade) -----
+const PDFJS = ["https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e"];
+const PDFJS_WORKER = ["https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js", "sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2"];
+function carregaScript([src, integ]) {
+  return new Promise((ok, erro) => {
+    const sc = document.createElement("script"); sc.src = src; sc.integrity = integ; sc.crossOrigin = "anonymous";
+    sc.onload = ok; sc.onerror = () => erro(new Error("pdfjs")); document.head.appendChild(sc);
+  });
+}
+async function carregaPdfJs() {
+  if (!window.pdfjsLib) await carregaScript(PDFJS);
+  // o "worker" do pdf.js roda dentro do próprio app (mais simples e funciona em qualquer navegador)
+  if (!window.pdfjsWorker) await carregaScript(PDFJS_WORKER);
+  return window.pdfjsLib;
+}
+// Remonta as linhas do PDF pela posição de cada pedaço de texto na folha
+// e coloca cada acorde em cima da letra certa, pela posição real dele.
+async function pdfParaPaginas(buf) {
+  const lib = await carregaPdfJs();
+  const pdf = await lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true }).promise;
+  const paginas = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, 60); n++) {
+    const pg = await pdf.getPage(n);
+    const larguraPg = pg.getViewport({ scale: 1 }).width;
+    const itens = (await pg.getTextContent()).items.filter(it => it.str !== undefined && it.str.length)
+      .map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: Math.abs(it.transform[3]) || 10 }));
+    if (!itens.length) { paginas.push([]); continue; }
+    // folha em 2 colunas? (várias linhas começando no mesmo ponto da metade direita)
+    const meio = larguraPg * 0.45, direita = itens.filter(it => it.x > meio);
+    let corte = Infinity;
+    if (direita.length > 6) {
+      const conta = {};
+      direita.forEach(it => { const b = Math.round(it.x / 3); conta[b] = (conta[b] || 0) + 1; });
+      const [bin, qtd] = Object.entries(conta).sort((a, b) => b[1] - a[1])[0];
+      if (qtd >= 5) corte = bin * 3 - 3;
+    }
+    const colunas = corte === Infinity ? [itens] : [itens.filter(it => it.x < corte), itens.filter(it => it.x >= corte)];
+    const linhasPg = [];
+    colunas.forEach(col => {
+      if (!col.length) return;
+      const x0 = Math.min(...col.map(it => it.x));
+      col.sort((a, b) => b.y - a.y || a.x - b.x);
+      const grupos = [];
+      col.forEach(it => { const g = grupos[grupos.length - 1]; if (g && Math.abs(g.y - it.y) < it.h * 0.45) g.itens.push(it); else grupos.push({ y: it.y, h: it.h, itens: [it] }); });
+      const linhas = grupos.map(g => {
+        g.itens.sort((a, b) => a.x - b.x);
+        let t = "", xs = [];
+        g.itens.forEach(it => {
+          const cw = it.w / Math.max(1, it.s.length) || g.h * 0.5;
+          const fim = xs.length ? xs[xs.length - 1] + cw : x0;
+          const esp = t ? Math.max(t.endsWith(" ") || it.s.startsWith(" ") ? 0 : 1, Math.round((it.x - fim) / (cw * 0.55))) : Math.max(0, Math.round((it.x - x0) / (cw * 0.55)));
+          for (let k = 0; k < esp; k++) { xs.push((xs.length ? xs[xs.length - 1] : x0) + cw * 0.55); t += " "; }
+          for (let k = 0; k < it.s.length; k++) { xs.push(it.x + cw * k); t += it.s[k]; }
+        });
+        return { y: g.y, h: g.h, t, xs };
+      });
+      linhas.forEach((ln, k) => {
+        const prox = linhas[k + 1];
+        if (!analisaLinha(ln.t)) return;
+        if (prox && prox.t.trim() && !analisaLinha(prox.t) && ln.y - prox.y < ln.h * 2.2) {
+          let nova = "";
+          ln.t.replace(/\S+/g, (tok, pos) => {
+            const x = ln.xs[pos];
+            let col = 0, melhor = Infinity;
+            prox.xs.forEach((px, j) => { const d = Math.abs(px - x); if (d < melhor) { melhor = d; col = j; } });
+            if (x > prox.xs[prox.xs.length - 1] + 2) col = prox.t.length + Math.round((x - prox.xs[prox.xs.length - 1]) / (prox.h * 0.3));
+            if (nova.length) col = Math.max(col, nova.length + 1);
+            nova += " ".repeat(Math.max(0, col - nova.length)) + tok;
+          });
+          ln.t = nova;
+        } else ln.t = ln.t.replace(/^\s+/, "");
+      });
+      linhas.forEach((ln, k) => {
+        if (!analisaLinha(ln.t)) ln.t = ln.t.replace(/^\s+/, "");
+        if (k && linhas[k - 1].y - ln.y > ln.h * 2.3) linhasPg.push("");
+        linhasPg.push(ln.t.replace(/\s+$/, ""));
+      });
+      linhasPg.push("");
     });
-    return { linhas, quebras };
-  };
-  const firme = montar(false);
-  return firme.quebras ? firme.linhas : montar(true).linhas;
+    paginas.push(linhasPg);
+  }
+  return paginas.filter(p => p.some(l => l.trim()));
+}
+
+// Uma página parece o começo de uma música nova? (tem Tom no topo ou título em maiúsculas)
+function pareceInicio(pag) {
+  const prim = pag.filter(l => l.trim()).slice(0, 4);
+  if (!prim.length) return false;
+  if (prim.some(l => /\b(tom|key)\b\s*[:\-–]?\s*[A-G]/i.test(l) || /^\s*[A-G][#b]?m?\s*[–\-|·]\s*\d+\s*bpm/i.test(l))) return true;
+  const t = prim[0].trim();
+  return t === t.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(t) && !analisaLinha(t) && !PARTES.test(t.replace(/[\[\]:]/g, ""));
+}
+// modo automático: páginas que continuam a música anterior viram uma cifra só
+function juntaContinuacoes(paginas) {
+  const out = [];
+  paginas.forEach((p, k) => { if (k && !pareceInicio(p)) out[out.length - 1] = out[out.length - 1].concat([""], p); else out.push(p.slice()); });
+  return out;
 }
 // separa o arquivo em páginas (só as que têm conteúdo)
 function separaPaginas(linhas) {
   const pags = [[]];
-  linhas.forEach(l => { if (l === "\f") pags.push([]); else pags[pags.length - 1].push(l); });
+  linhas.forEach(l => { if (l === "\f" || l === "\v") pags.push([]); else if (l !== "\u0007") pags[pags.length - 1].push(l); });
   return pags.filter(p => p.some(l => l.trim()));
 }
 const tomNormal = (raizTom, menor) => { const i = IDX[raizTom]; return i === undefined ? null : (menor ? TONS_MEN : TONS_MAI)[i]; };
@@ -1267,9 +1410,16 @@ function interpretaCifra(linhasBrutas) {
   let nome = "", artista = "", tom = null, capo = null, i = 0;
   // cabeçalho: até 4 linhas antes da cifra começar
   const cab = [];
-  while (i < L.length && cab.length < 4) {
+  const ehInfo = l => /^\s*(tom|key|capo|capotraste|bpm|andamento|compasso)\b/i.test(l) || /^\s*[A-G][#b]?m?\s*[–\-|·]\s*\d+\s*bpm/i.test(l);
+  while (i < L.length && cab.length < 5) {
     const l = L[i];
-    if (!l.trim()) { i++; if (cab.length) break; continue; }
+    if (!l.trim()) {
+      i++;
+      // depois de uma linha em branco, só continua se vier mais informação (Tom:, Capo...)
+      if (cab.length) { let j = i; while (j < L.length && !L[j].trim()) j++; if (j < L.length && ehInfo(L[j])) { i = j; continue; } break; }
+      continue;
+    }
+    if (ehInfo(l)) { cab.push(l); i++; continue; }
     // no cabeçalho, título em MAIÚSCULAS não é "parte"; só para em Intro:, [Refrão], REFRÃO...
     if (ehLinhaAcorde(l) || /:$/.test(l.trim()) || /^\[.*\]$/.test(l.trim()) || PARTES.test(l.trim().replace(/[\[\]:]/g, ""))) break;
     cab.push(l); i++;
@@ -1283,10 +1433,11 @@ function interpretaCifra(linhasBrutas) {
     if (mTom) return;
     const semTom = t.replace(/\s*[–\-|·]?\s*\btom\b\s*[:\-–]?\s*[A-G][#b]?m?\b.*$/i, "").trim();
     if (!semTom || /^(tom|capo|bpm)\b/i.test(semTom) || /\b(bpm|capo)\b/i.test(semTom)) return; // linha só de informação
-    if (!nome) nome = capitaliza(semTom);
-    else if (!artista) artista = semTom;
+    if (!nome) nome = capitaliza(semTom.replace(/^\d{1,3}\s*[.\-)]\s*/, ""));
+    else if (!artista && semTom.length <= 40 && !/[!?.,;:]/.test(semTom.replace(/\.$/, "")) && !/\d+\s*x\b/i.test(semTom)) artista = semTom;
   });
   const corpo = L.slice(i);
+  while (corpo.length && !corpo[0].trim()) corpo.shift();
   while (corpo.length && !corpo[corpo.length - 1].trim()) corpo.pop();
   // sem tom no arquivo: usa o primeiro acorde da cifra
   if (!tom) {
@@ -1325,13 +1476,14 @@ async function importarTodas(cifras, nomeArq) {
 }
 function escolhePagina(cifras, nomeArq, paginas) {
   const box = $("pagsLista"); box.textContent = "";
+  const cifrasPag = paginas.map(p => interpretaCifra(p));
   const marcadas = new Set();
   const atualiza = () => {
     [...box.children].forEach((el, i) => { el.classList.toggle("on", marcadas.has(i)); el.querySelector("input").checked = marcadas.has(i); });
     const n = marcadas.size, junta = $("pagsJuntar").checked;
     $("pagsTodas").textContent = !n ? "Marque uma página" : junta && n > 1 ? "Juntar " + n + " páginas" : n === 1 ? "Importar 1 página" : "Importar " + n + " cifras";
   };
-  cifras.forEach((r, i) => {
+  paginas.forEach((pg, i) => {
     const lb = document.createElement("label"); lb.className = "pagItem";
     const ck = document.createElement("input"); ck.type = "checkbox";
     ck.onchange = () => { ck.checked ? marcadas.add(i) : marcadas.delete(i); atualiza(); };
@@ -1339,13 +1491,13 @@ function escolhePagina(cifras, nomeArq, paginas) {
     const t = document.createElement("b"); t.textContent = "Página " + (i + 1);
     lb.append(ck, t); box.appendChild(lb);
   });
-  $("pagsTit").textContent = "Esse arquivo tem " + cifras.length + " páginas com cifra";
+  $("pagsTit").textContent = cifras.length > 1 ? "Esse arquivo tem " + cifras.length + " cifras" : "Esse arquivo tem " + paginas.length + " páginas";
   // lista automática: tocar = importar aquela cifra
   const auto = $("pagsListaAuto"); auto.textContent = "";
   cifras.forEach((r, i) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "pagItem semCk";
     const t = document.createElement("b"); t.textContent = r.nome || "Sem nome";
-    const sm = document.createElement("small"); sm.textContent = "Página " + (i + 1) + (r.tom ? " · Tom " + r.tom : "") + (r.artista ? " · " + r.artista : "");
+    const sm = document.createElement("small"); sm.textContent = "Cifra " + (i + 1) + (r.tom ? " · Tom " + r.tom : "") + (r.artista ? " · " + r.artista : "");
     b.append(t, sm);
     b.onclick = () => { $("modalPags").classList.add("hide"); preencheImportada(r, nomeArq); };
     auto.appendChild(b);
@@ -1354,7 +1506,7 @@ function escolhePagina(cifras, nomeArq, paginas) {
   $("pagsImportarTodas").onclick = () => importarTodas(cifras, nomeArq);
   modoPags(false);
   $("pagsJuntar").checked = false; $("pagsJuntar").onchange = atualiza;
-  $("pagsMarcarTodas").onclick = () => { cifras.forEach((_, i) => marcadas.add(i)); atualiza(); };
+  $("pagsMarcarTodas").onclick = () => { paginas.forEach((_, i) => marcadas.add(i)); atualiza(); };
   $("pagsDesmarcar").onclick = () => { marcadas.clear(); atualiza(); };
   $("pagsTodas").onclick = () => {
     const sel = [...marcadas].sort((a, b) => a - b);
@@ -1365,8 +1517,8 @@ function escolhePagina(cifras, nomeArq, paginas) {
       if (r.cifra.length > 30000) return toast("Ficou grande demais pra uma cifra só.");
       $("modalPags").classList.add("hide"); preencheImportada(r, nomeArq); return;
     }
-    if (sel.length === 1) { $("modalPags").classList.add("hide"); preencheImportada(cifras[sel[0]], nomeArq); return; }
-    importarTodas(sel.map(i => cifras[i]), nomeArq);
+    if (sel.length === 1) { $("modalPags").classList.add("hide"); preencheImportada(cifrasPag[sel[0]], nomeArq); return; }
+    importarTodas(sel.map(i => cifrasPag[i]), nomeArq);
   };
   atualiza();
   $("modalPags").classList.remove("hide");
@@ -1382,22 +1534,42 @@ $("pagsModoManual").onclick = () => modoPags(true);
 $("arqWord").addEventListener("change", async ev => {
   const arq = ev.target.files[0]; ev.target.value = "";
   if (!arq) return;
-  if (arq.size > 5 * 1024 * 1024) return toast("Arquivo grande demais (máximo 5 MB).");
+  if (arq.size > 15 * 1024 * 1024) return toast("Arquivo grande demais (máximo 15 MB).");
+  const ext = (arq.name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
+  const porTexto = txt => txt.split("\f").map(t => t.split(/\r?\n/)).filter(p => p.some(l => l.trim()));
+  let musicasDoArquivo = null; // músicas separadas pelos títulos (quando dá pra achar)
   try {
     let paginas;
-    if (/\.txt$/i.test(arq.name) || arq.type === "text/plain") paginas = (await arq.text()).split("\f").map(t => t.split(/\r?\n/)).filter(p => p.some(l => l.trim()));
-    else {
+    if (ext === "docx") {
       const buf = await arq.arrayBuffer();
       const docXml = await lerDocx(buf), estilos = await lerDocx(buf, "word/styles.xml"), tema = await lerDocx(buf, "word/theme/theme1.xml");
       const fonte = fonteDoWord(docXml, estilos, tema);
-      paginas = separaPaginas(xmlParaLinhas(docXml).map(l => l === "\f" ? l : normaliza(l))).map(p => realinhaAcordes(p, fonte));
-    }
-    const pares = paginas.map(p => [p, interpretaCifra(p)]).filter(([, r]) => r.cifra.trim() && r.cifra.length <= 30000);
-    if (!pares.length) return toast("Não achei nenhuma cifra nesse arquivo.");
-    if (pares.length === 1) preencheImportada(pares[0][1], arq.name);
-    else escolhePagina(pares.map(x => x[1]), arq.name, pares.map(x => x[0]));
+      const bruto = xmlParaLinhas(docXml).map(l => /^[\f\v\u0007]$/.test(l) ? l : normaliza(l));
+      paginas = separaPaginas(bruto).map(p => realinhaAcordes(p, fonte));
+      if (bruto.filter(l => l === "\u0007").length >= 2) musicasDoArquivo = separaPorTitulos(bruto).map(p => realinhaAcordes(p, fonte));
+    } else if (ext === "pdf" || arq.type === "application/pdf") {
+      toast("Lendo o PDF...");
+      paginas = await pdfParaPaginas(await arq.arrayBuffer());
+    } else if (["cho", "chopro", "chordpro", "crd", "pro"].includes(ext)) {
+      paginas = porTexto(chordproParaLinhas(await arq.text()).join("\n"));
+    } else if (ext === "txt" || arq.type === "text/plain") {
+      const txt = await arq.text();
+      if (/\u0000/.test(txt.slice(0, 2000))) throw new Error("não é texto");
+      paginas = porTexto(txt);
+    } else throw new Error("não é texto");
+    // automático: cada música (juntando páginas que continuam a anterior); manual: cada página
+    const ok = r => r.cifra.trim() && r.cifra.length <= 30000;
+    const auto = (musicasDoArquivo || juntaContinuacoes(paginas)).map(p => interpretaCifra(p)).filter(ok);
+    const brutas = paginas.filter(p => ok(interpretaCifra(p)));
+    if (!auto.length && !brutas.length) return toast("Não achei nenhuma cifra nesse arquivo.");
+    if (auto.length === 1 && brutas.length <= 1) preencheImportada(auto[0], arq.name);
+    else escolhePagina(auto.length ? auto : brutas.map(p => interpretaCifra(p)), arq.name, brutas);
   } catch (e) {
-    toast(/antigo/.test(e.message) ? "Seu navegador é antigo demais pra ler .docx. Tente pelo Chrome atualizado." : "Não consegui ler esse arquivo. Ele é um .docx do Word?");
+    console.error(e);
+    toast(/antigo/.test(e.message) ? "Seu navegador é antigo demais pra ler esse arquivo. Tente pelo Chrome atualizado."
+      : /pdfjs/.test(e.message) ? "Não consegui abrir o leitor de PDF. Verifique sua internet."
+      : /não é texto/.test(e.message) ? (ext === "doc" ? "Esse é o formato antigo do Word (.doc). Abra no Word e use Arquivo → Salvar como → .docx ou PDF." : "Esse tipo de arquivo não dá pra importar. Use Word (.docx), PDF, texto (.txt) ou ChordPro.")
+      : "Não consegui ler esse arquivo. Ele pode estar danificado ou protegido.");
   }
 });
 
