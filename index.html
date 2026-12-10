@@ -401,6 +401,7 @@ details.mais .opcs{margin-top:2px}
 .cl>span{position:absolute;top:0;white-space:pre}
 .cl .ch{font-size:1.15em;font-weight:700;line-height:1.4}
 .cl .rot{font-size:1em}
+.cl .obs{color:var(--mute);font-style:italic;font-weight:400}
 </style>
 <section id="vVer" class="hide">
   <div class="lTopo">
@@ -535,6 +536,8 @@ html[data-tema=escuro] #modalTxt .box{background:#26262b}
 .folhaImp .sg{display:inline-block;vertical-align:bottom}
 .folhaImp .sg .c{display:block;font-weight:700;font-size:1.05em;padding-right:.35em;white-space:pre;color:var(--chc,#1d4ed8);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .folhaImp .sg .c.rotc{color:#0f172a;font-size:1em}
+.folhaImp .sg .c .obsI{color:#64748b;font-size:.95em;font-weight:400;font-style:italic}
+.folhaImp .sg .c.obsc{color:#64748b;font-size:1em;font-weight:400;font-style:italic}
 .folhaImp .par.so .sg .c{padding-right:.6em}
 .folhaImp .sg .l{display:block;white-space:pre}
 .folhaImp .g,.folhaImp .estrofe{display:block;break-inside:avoid;page-break-inside:avoid}
@@ -673,6 +676,16 @@ function normaliza(txt) {
 }
 
 // Uma linha é de acordes se todas as palavras (fora um rótulo tipo "Intro:" ou "[Intro]") forem acordes
+// trechos entre parênteses com palavras que não são acordes: "(entra no tempo 3)", "(2x)", "(pausa)"
+function observacoes(t) {
+  const r = [];
+  t.replace(/\([^()]*\)/g, (m, pos) => {
+    const dentro = m.slice(1, -1).trim().split(/\s+/).filter(Boolean);
+    if (dentro.length && !dentro.every(x => ehAcorde(x) || EXTRA.test(x))) r.push([pos, pos + m.length]);
+  });
+  return r;
+}
+const semObservacoes = t => { let out = t; observacoes(t).reverse().forEach(([a, b]) => { out = out.slice(0, a) + " ".repeat(b - a) + out.slice(b); }); return out; };
 function analisaLinha(l) {
   let rot = l.match(/^\s*(?:\[[^\]]{2,30}\]|[A-Za-zÀ-ú ]{2,20}:)\s*/);
   if (rot && /^\s*\[/.test(rot[0])) {
@@ -680,7 +693,8 @@ function analisaLinha(l) {
     if (dentro.every(t => ehAcorde(t) || EXTRA.test(t))) rot = null; // "[ G  D ]" são acordes, não um rótulo
   }
   const corpo = rot ? l.slice(rot[0].length) : l;
-  const toks = corpo.trim().split(/\s+/).filter(Boolean);
+  // observações entre parênteses, como "(entra no tempo 3)", não atrapalham a linha de acordes
+  const toks = semObservacoes(corpo).trim().split(/\s+/).filter(Boolean);
   if (!toks.length) return null;
   const ac = toks.filter(ehAcorde).length;
   if (ac && toks.every(t => ehAcorde(t) || EXTRA.test(t))) return { rot: rot ? rot[0] : "" };
@@ -689,8 +703,13 @@ function analisaLinha(l) {
 
 function transpLinhaAcordes(l, s, bemol, rotulo) {
   const corpo = l.slice(rotulo.length);
+  const obs = observacoes(corpo);
   let out = "";
   corpo.replace(/\S+/g, (tok, pos) => {
+    if (obs.some(([a, b]) => pos >= a && pos < b)) { // palavra de observação: fica igual
+      if (out.length < pos) out += " ".repeat(pos - out.length); else if (out.length && out[out.length - 1] !== " ") out += " ";
+      out += tok; return;
+    }
     const pre = tok.match(/^[(\[]*/)[0];
     let meio = tok.slice(pre.length), pos2 = "";
     const conta = (t, c) => t.split(c).length - 1;
@@ -752,10 +771,11 @@ function simplificaTexto(txt, tom) {
 function linhaEl(partes) {
   if (partes.length === 1 && partes[0].ch) {
     const d = document.createElement("span"); d.className = "cl";
-    const t = partes[0].t;
+    const t = partes[0].t, obs = observacoes(t);
     t.replace(/\S+/g, (tok, pos) => {
       const o = document.createElement("span"); o.style.left = pos + "ch";
-      const b = document.createElement("b"); b.className = ehAcorde(tok) ? "ch" : "ch rot"; b.textContent = tok; // rótulos (Intro:) ficam no tamanho normal
+      const ehObs = obs.some(([a, b]) => pos >= a && pos < b);
+      const b = document.createElement(ehObs ? "span" : "b"); b.className = ehObs ? "obs" : ehAcorde(tok) ? "ch" : "ch rot"; b.textContent = tok; // rótulos (Intro:) ficam no tamanho normal
       o.appendChild(b); d.appendChild(o);
     });
     d.style.minWidth = (t.length + 3) + "ch";
@@ -1812,7 +1832,9 @@ function desenhaImpressao(el, m, s, bemol) {
       const par = mk("span", u.t === "par" ? "par" : "par so");
       u.segs.forEach(sg => {
         const pd = mk("span", "sg");
-        pd.appendChild(mk("b", sg.rot ? "c rotc" : "c", sg.c || " "));
+        const cEl = mk("b", sg.obs ? "c obsc" : sg.rot ? "c rotc" : "c", sg.c || " ");
+        if (sg.extra) cEl.appendChild(mk("span", "obsI", " " + sg.extra));
+        pd.appendChild(cEl);
         if (u.t === "par") pd.appendChild(mk("span", "l", sg.tx || " "));
         par.appendChild(pd);
       });
@@ -1952,7 +1974,16 @@ function ehRotulo(t) {
 function unidades(linhas) {
   const txt = l => l.map(p => p.t).join("");
   const soAc = l => l.length === 1 && l[0].ch;
-  const tokens = t => { const r = []; t.replace(/\S+/g, (tok, pos) => { r.push({ tok, pos, rot: !ehAcorde(tok) && !EXTRA.test(tok) }); }); return r; };
+  const tokens = t => {
+    const r = [], obs = observacoes(t);
+    t.replace(/\S+/g, (tok, pos) => {
+      const ehObs = obs.some(([a, b]) => pos >= a && pos < b);
+      // palavras da mesma observação ficam juntas num pedaço só: "(entra no tempo 3)"
+      if (ehObs && r.length && r[r.length - 1].obs && obs.some(([a, b]) => r[r.length - 1].pos >= a && pos < b)) { r[r.length - 1].tok += " " + tok; return; }
+      r.push({ tok, pos, obs: ehObs, rot: !ehObs && !ehAcorde(tok) && !EXTRA.test(tok) });
+    });
+    return r;
+  };
   const out = [];
   for (let i = 0; i < linhas.length; i++) {
     const l = linhas[i], t = txt(l);
@@ -1962,13 +1993,17 @@ function unidades(linhas) {
       if (prox && !soAc(prox) && txt(prox).trim() && !ehRotulo(txt(prox))) {
         // acordes + letra: corta a letra nos pontos onde cada acorde cai
         const L = txt(prox).replace(/\s+$/, ""), segs = [];
+        // observação "(entra no tempo 3)" não corta a letra: vai junto do acorde anterior
+        const tk2 = [];
+        tk.forEach(k => { if (k.obs && tk2.length) tk2[tk2.length - 1].extra = ((tk2[tk2.length - 1].extra || "") + " " + k.tok).trim(); else tk2.push({ ...k }); });
+        tk.length = 0; tk.push(...tk2);
         if (tk.length && tk[0].pos > 0) segs.push({ c: "", tx: L.slice(0, tk[0].pos) });
         tk.forEach((k, j) => {
           const fim = j + 1 < tk.length ? tk[j + 1].pos : Infinity;
-          segs.push({ c: k.tok, rot: k.rot, tx: k.pos < L.length ? L.slice(k.pos, fim) : "" });
+          segs.push({ c: k.tok, rot: k.rot, obs: k.obs, extra: k.extra, tx: k.pos < L.length ? L.slice(k.pos, fim) : "" });
         });
         out.push({ t: "par", segs }); i++;
-      } else out.push({ t: "acordes", segs: tk.map(k => ({ c: k.tok, rot: k.rot })) });
+      } else out.push({ t: "acordes", segs: tk.map(k => ({ c: k.tok, rot: k.rot, obs: k.obs })) });
       continue;
     }
     out.push({ t: ehRotulo(t) ? "rot" : "letra", tx: t.replace(/\s+$/, "") });
@@ -2010,7 +2045,7 @@ function montaPDF(itens) {
       // par ou só acordes: cada pedaço ocupa a largura do maior (acorde ou sílaba)
       const comLetra = u.t === "par";
       const pedacos = u.segs.map(sg => {
-        const wc = sg.c ? larg(sg.c, true, sg.rot ? pt : ptC) + esp * 1.2 : 0;
+        const wc = sg.c ? larg(sg.c, !sg.obs, sg.rot || sg.obs ? pt : ptC) + esp * 1.2 + (sg.extra ? larg(sg.extra, false, pt) + esp : 0) : 0;
         const wt = comLetra ? largTx(sg.tx) : 0;
         return { ...sg, w: comLetra ? Math.max(wc, wt) : wc + esp * 1.5 };
       });
@@ -2025,9 +2060,10 @@ function montaPDF(itens) {
         let x = x0;
         lv.forEach(pd => {
           if (pd.c) {
-            doc.setFont(F, "bold"); doc.setFontSize(pd.rot ? pt : ptC);
-            doc.setTextColor(...(pd.rot ? [15, 23, 42] : corAc()));
+            doc.setFont(F, pd.obs ? "italic" : "bold"); doc.setFontSize(pd.rot || pd.obs ? pt : ptC);
+            doc.setTextColor(...(pd.obs ? [100, 116, 139] : pd.rot ? [15, 23, 42] : corAc()));
             doc.text(pd.c, x, y + lhC * 0.82);
+            if (pd.extra) { const xe = x + larg(pd.c, true, ptC) + esp; doc.setFont(F, "italic"); doc.setFontSize(pt); doc.setTextColor(100, 116, 139); doc.text(pd.extra, xe, y + lhC * 0.82); }
           }
           if (comLetra && pd.tx) { doc.setFont(F, "normal"); doc.setFontSize(pt); doc.setTextColor(15, 23, 42); doc.text(pd.tx, x, y + lhC + lh * 0.78); }
           x += pd.w;
